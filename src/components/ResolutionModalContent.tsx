@@ -6,7 +6,7 @@
  * `reports/{reportId}/resolution_proof/` before status transitions to `resolved`.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -25,7 +25,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { completeReportWithProof, resolveReportWithProof } from '../services/reports';
+import { completeReportWithProof, getReportById } from '../services/reports';
 import {
   Radius,
   Spacing,
@@ -39,10 +39,9 @@ import { resolveImageSource } from '../utils/imageResolver';
 
 export const ResolutionModalContent: React.FC = () => {
   const router = useRouter();
-  const { id, title, beforeImage } = useLocalSearchParams<{
+  const { id, title } = useLocalSearchParams<{
     id: string;
     title: string;
-    beforeImage: string;
   }>();
 
   const { user, userProfile, role } = useAuth();
@@ -52,6 +51,22 @@ export const ResolutionModalContent: React.FC = () => {
   const [resolutionNotes, setResolutionNotes] = useState<string>('');
   const [notesFocused, setNotesFocused] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [beforeImage, setBeforeImage] = useState<string | null>(null);
+
+  // Loaded here because a photo (up to 300,000 characters) is too big for a route parameter
+  useEffect(() => {
+    let active = true;
+    getReportById(String(id))
+      .then((report) => {
+        if (active) setBeforeImage(report?.imageUrl || null);
+      })
+      .catch(() => {
+        // The thumbnail is optional: the employee can still complete the report
+      });
+    return () => {
+      active = false;
+    };
+  }, [id]);
 
   const captureAfterPhoto = async () => {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();

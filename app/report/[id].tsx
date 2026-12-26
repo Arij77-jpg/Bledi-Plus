@@ -459,7 +459,6 @@ export default function ReportDetailScreen() {
                   params: {
                     id: report.id,
                     title: report.title,
-                    beforeImage: report.imageUrl,
                   },
                 });
               }}

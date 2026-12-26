@@ -339,7 +339,6 @@ export default function EmployeeDispatchQueueScreen() {
                           params: {
                             id: item.id,
                             title: item.title,
-                            beforeImage: item.imageUrl,
                           },
                         });
                       }}
