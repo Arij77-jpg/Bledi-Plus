@@ -71,7 +71,7 @@ export default function ManageStaffScreen() {
       },
       (err) => {
         setLoading(false);
-        Alert.alert('Erreur', getSafeErrorMessage(err));
+        Alert.alert('Error', getSafeErrorMessage(err));
       }
     );
     return () => unsub();
@@ -80,12 +80,12 @@ export default function ManageStaffScreen() {
   const handleCreateStaff = async () => {
     if (!name.trim()) {
       triggerWarningHaptic();
-      Alert.alert('Champ requis', 'Veuillez saisir le nom complet de l\'agent.');
+      Alert.alert('Missing Field', 'Please enter the full name of the employee.');
       return;
     }
     if (!email.trim()) {
       triggerWarningHaptic();
-      Alert.alert('Champ requis', 'Veuillez saisir l\'adresse email officielle.');
+      Alert.alert('Missing Field', 'Please enter the official email address.');
       return;
     }
 
@@ -97,15 +97,15 @@ export default function ManageStaffScreen() {
     if (!staffEmail.endsWith('@bledi.employee.tn') && !staffEmail.endsWith('@bledi.admin.tn')) {
       triggerWarningHaptic();
       Alert.alert(
-        'Domaine officiel requis',
-        'Les agents municipaux doivent être enregistrés avec une adresse @bledi.employee.tn.'
+        'Official Domain Required',
+        'Municipal employees must use an address that ends with @bledi.employee.tn.'
       );
       return;
     }
 
     if (password.length < 6) {
       triggerWarningHaptic();
-      Alert.alert('Mot de passe trop court', 'Le mot de passe temporaire doit comporter au moins 6 caractères.');
+      Alert.alert('Password Too Short', 'The temporary password must be at least 6 characters long.');
       return;
     }
 
@@ -121,8 +121,8 @@ export default function ManageStaffScreen() {
 
       triggerSuccessHaptic();
       Alert.alert(
-        'Agent Créé avec Succès !',
-        `Le compte municipal pour ${name.trim()} (${res.email}) a été enregistré avec la délégation : ${selectedRegion}.\n\nVotre session administrateur est restée active.`
+        'Employee Created',
+        `The account for ${name.trim()} (${res.email}) has been created in the district of ${selectedRegion}.\n\nYou are still signed in as administrator.`
       );
 
       // Reset form
@@ -131,7 +131,7 @@ export default function ManageStaffScreen() {
       setPassword('');
     } catch (err) {
       triggerWarningHaptic();
-      Alert.alert('Échec de la création', getSafeErrorMessage(err));
+      Alert.alert('Creation Failed', getSafeErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -139,18 +139,18 @@ export default function ManageStaffScreen() {
 
   const handleToggleStatus = (staff: StaffMember) => {
     const nextStatus = !staff.isActive;
-    const actionLabel = nextStatus ? 'Réactiver' : 'Suspendre';
+    const actionLabel = nextStatus ? 'Reactivate' : 'Suspend';
 
     triggerWarningHaptic();
     Alert.alert(
-      `${actionLabel} l'agent municipal`,
-      `Êtes-vous sûr de vouloir ${actionLabel.toLowerCase()} l'accès de ${staff.displayName} (${staff.email}) ?${
+      `${actionLabel} Employee`,
+      `Do you want to ${actionLabel.toLowerCase()} the account of ${staff.displayName} (${staff.email})?${
         !nextStatus
-          ? '\n\nCet agent ne pourra plus accéder aux opérations de terrain ni modifier de réclamations.'
+          ? '\n\nThis employee will no longer be able to open the work queue or update reports.'
           : ''
       }`,
       [
-        { text: 'Annuler', style: 'cancel' },
+        { text: 'Cancel', style: 'cancel' },
         {
           text: actionLabel,
           style: nextStatus ? 'default' : 'destructive',
@@ -159,7 +159,7 @@ export default function ManageStaffScreen() {
               await toggleEmployeeStatus(staff.uid, nextStatus);
               triggerSuccessHaptic();
             } catch (err) {
-              Alert.alert('Erreur', getSafeErrorMessage(err));
+              Alert.alert('Error', getSafeErrorMessage(err));
             }
           },
         },
@@ -180,12 +180,12 @@ export default function ManageStaffScreen() {
       await updateEmployeeRegion(reassignTarget.uid, reassignRegion);
       triggerSuccessHaptic();
       Alert.alert(
-        'Délégation Réaffectée',
-        `${reassignTarget.displayName} est maintenant affecté(e) à la délégation de ${reassignRegion}.`
+        'District Changed',
+        `${reassignTarget.displayName} now works in the district of ${reassignRegion}.`
       );
       setReassignTarget(null);
     } catch (err) {
-      Alert.alert('Erreur de réaffectation', getSafeErrorMessage(err));
+      Alert.alert('Could Not Change District', getSafeErrorMessage(err));
     } finally {
       setReassigning(false);
     }
@@ -205,10 +205,10 @@ export default function ManageStaffScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.bannerTitle, { color: colors.text }]}>
-                Gestion du Personnel Municipal
+                Municipal Staff Management
               </Text>
               <Text style={[styles.bannerSubtitle, { color: colors.textMuted }]}>
-                Création et contrôle des agents de terrain (Mo3tamdiya)
+                Create and manage the employees of each district
               </Text>
             </View>
           </View>
@@ -216,7 +216,7 @@ export default function ManageStaffScreen() {
           <View style={[styles.securityNotice, { backgroundColor: colors.surfaceSubtle }]}>
             <Ionicons name="shield-checkmark-outline" size={16} color={colors.emerald} />
             <Text style={[styles.securityNoticeText, { color: colors.textMuted }]}>
-              Session Admin protégée : l'enregistrement des agents utilise une instance Auth isolée sans déconnexion.
+              You stay signed in as administrator when you create an employee account.
             </Text>
           </View>
         </View>
@@ -226,18 +226,18 @@ export default function ManageStaffScreen() {
           <View style={styles.cardHeaderRow}>
             <Feather name="user-plus" size={18} color={colors.primary} />
             <Text style={[styles.cardTitle, { color: colors.text }]}>
-              Ajouter un Nouvel Agent Municipal
+              Add a Municipal Employee
             </Text>
           </View>
 
           <View style={styles.formGroup}>
-            <Text style={[styles.fieldLabel, { color: colors.text }]}>Nom Complet</Text>
+            <Text style={[styles.fieldLabel, { color: colors.text }]}>Full Name</Text>
             <TextInput
               style={[
                 styles.input,
                 { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.text },
               ]}
-              placeholder="ex: Chiheb Ben Mansour"
+              placeholder="e.g. Chiheb Ben Mansour"
               placeholderTextColor={colors.textMuted}
               value={name}
               onChangeText={setName}
@@ -245,13 +245,13 @@ export default function ManageStaffScreen() {
           </View>
 
           <View style={styles.formGroup}>
-            <Text style={[styles.fieldLabel, { color: colors.text }]}>Email Professionnel</Text>
+            <Text style={[styles.fieldLabel, { color: colors.text }]}>Work Email</Text>
             <TextInput
               style={[
                 styles.input,
                 { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.text },
               ]}
-              placeholder="ex: prenom.nom@bledi.employee.tn"
+              placeholder="e.g. first.last@bledi.employee.tn"
               placeholderTextColor={colors.textMuted}
               keyboardType="email-address"
               autoCapitalize="none"
@@ -261,13 +261,13 @@ export default function ManageStaffScreen() {
           </View>
 
           <View style={styles.formGroup}>
-            <Text style={[styles.fieldLabel, { color: colors.text }]}>Mot de Passe Temporaire</Text>
+            <Text style={[styles.fieldLabel, { color: colors.text }]}>Temporary Password</Text>
             <TextInput
               style={[
                 styles.input,
                 { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.text },
               ]}
-              placeholder="Min. 6 caractères"
+              placeholder="At least 6 characters"
               placeholderTextColor={colors.textMuted}
               secureTextEntry
               value={password}
@@ -276,7 +276,7 @@ export default function ManageStaffScreen() {
           </View>
 
           <View style={styles.formGroup}>
-            <Text style={[styles.fieldLabel, { color: colors.text }]}>Délégation / Mo3tamdiya Assignée</Text>
+            <Text style={[styles.fieldLabel, { color: colors.text }]}>Assigned District</Text>
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => setShowRegionPicker(true)}
@@ -311,7 +311,7 @@ export default function ManageStaffScreen() {
               <>
                 <Feather name="user-check" size={16} color={colors.primaryTextOn} />
                 <Text style={[styles.submitBtnText, { color: colors.primaryTextOn }]}>
-                  Créer le Compte Agent
+                  Create Employee Account
                 </Text>
               </>
             )}
@@ -321,10 +321,10 @@ export default function ManageStaffScreen() {
         {/* 2. STAFF ROSTER LIST */}
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Agents Municipaux Enregistrés ({staffList.length})
+            Registered Employees ({staffList.length})
           </Text>
           <Text style={[styles.sectionSub, { color: colors.textMuted }]}>
-            Supervision du statut d'accès et des secteurs d'intervention
+            Manage account status and districts
           </Text>
         </View>
 
@@ -332,17 +332,17 @@ export default function ManageStaffScreen() {
           <View style={styles.centerBox}>
             <ActivityIndicator size="small" color={colors.primary} />
             <Text style={[styles.loadingText, { color: colors.textMuted }]}>
-              Chargement du personnel...
+              Loading staff...
             </Text>
           </View>
         ) : staffList.length === 0 ? (
           <View style={[styles.emptyBox, { backgroundColor: colors.card }, hairlineBorder]}>
             <Feather name="user-x" size={32} color={colors.textMuted} />
             <Text style={[styles.emptyTitle, { color: colors.text }]}>
-              Aucun agent enregistré
+              No Employees Yet
             </Text>
             <Text style={[styles.emptyDesc, { color: colors.textMuted }]}>
-              Utilisez le formulaire ci-dessus pour ajouter le premier agent de terrain.
+              Use the form above to add the first employee.
             </Text>
           </View>
         ) : (
@@ -383,7 +383,7 @@ export default function ManageStaffScreen() {
                           { color: staff.isActive ? colors.emerald : colors.danger },
                         ]}
                       >
-                        {staff.isActive ? 'Actif' : 'Suspendu'}
+                        {staff.isActive ? 'Active' : 'Suspended'}
                       </Text>
                     </View>
                   </View>
@@ -413,7 +413,7 @@ export default function ManageStaffScreen() {
                 >
                   <Feather name="map-pin" size={13} color={colors.primary} />
                   <Text style={[styles.staffActionBtnText, { color: colors.primary }]}>
-                    Changer Délégation
+                    Change District
                   </Text>
                 </TouchableOpacity>
 
@@ -438,7 +438,7 @@ export default function ManageStaffScreen() {
                       { color: staff.isActive ? colors.danger : colors.emerald },
                     ]}
                   >
-                    {staff.isActive ? 'Suspendre' : 'Réactiver'}
+                    {staff.isActive ? 'Suspend' : 'Reactivate'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -458,7 +458,7 @@ export default function ManageStaffScreen() {
           <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.text }]}>
-                Sélectionner la Délégation
+                Select a District
               </Text>
               <TouchableOpacity
                 onPress={() => setShowRegionPicker(false)}
@@ -518,7 +518,7 @@ export default function ManageStaffScreen() {
           <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.text }]}>
-                Réaffecter la Délégation
+                Change District
               </Text>
               <TouchableOpacity
                 onPress={() => setReassignTarget(null)}
@@ -529,7 +529,7 @@ export default function ManageStaffScreen() {
             </View>
 
             <Text style={[styles.reassignTargetDesc, { color: colors.textMuted }]}>
-              Agent : <Text style={{ color: colors.text, fontWeight: '700' }}>{reassignTarget?.displayName}</Text>
+              Employee: <Text style={{ color: colors.text, fontWeight: '700' }}>{reassignTarget?.displayName}</Text>
             </Text>
 
             <ScrollView style={{ maxHeight: 320, marginTop: 8 }}>
@@ -570,7 +570,7 @@ export default function ManageStaffScreen() {
                 onPress={() => setReassignTarget(null)}
                 style={[styles.reassignCancelBtn, { borderColor: colors.border }]}
               >
-                <Text style={{ color: colors.textMuted }}>Annuler</Text>
+                <Text style={{ color: colors.textMuted }}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleConfirmReassign}
@@ -580,7 +580,7 @@ export default function ManageStaffScreen() {
                 {reassigning ? (
                   <ActivityIndicator size="small" color={colors.primaryTextOn} />
                 ) : (
-                  <Text style={{ color: colors.primaryTextOn, fontWeight: '700' }}>Confirmer</Text>
+                  <Text style={{ color: colors.primaryTextOn, fontWeight: '700' }}>Confirm</Text>
                 )}
               </TouchableOpacity>
             </View>

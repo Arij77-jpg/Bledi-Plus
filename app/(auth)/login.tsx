@@ -37,7 +37,7 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
-      Alert.alert('Champs requis', 'Veuillez saisir votre adresse e-mail et mot de passe.');
+      Alert.alert('Missing Fields', 'Please enter your email address and password.');
       return;
     }
 
@@ -46,16 +46,9 @@ export default function LoginScreen() {
     try {
       await signIn(email.trim(), password);
       triggerSuccessHaptic();
-      const cleanEmail = email.trim().toLowerCase();
-      if (cleanEmail.endsWith('@bledi.admin.tn')) {
-        router.replace('/admin');
-      } else if (cleanEmail.endsWith('@bledi.employee.tn')) {
-        router.replace('/employee');
-      } else {
-        router.replace('/(tabs)');
-      }
+      // app/(auth)/_layout.tsx then opens the workspace for the user's role
     } catch (err) {
-      Alert.alert('Échec de connexion', getSafeErrorMessage(err));
+      Alert.alert('Sign In Failed', getSafeErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -90,7 +83,7 @@ export default function LoginScreen() {
 
         <View style={[styles.card, { backgroundColor: colors.card }, hairlineBorder]}>
           <View style={styles.inputGroup}>
-            <Text style={[styles.inputLabel, { color: colors.text }]}>Adresse e-mail</Text>
+            <Text style={[styles.inputLabel, { color: colors.text }]}>Email Address</Text>
             <TextInput
               style={[
                 styles.input,
@@ -100,7 +93,7 @@ export default function LoginScreen() {
                   color: colors.text,
                 },
               ]}
-              placeholder="votre.email@domaine.tn"
+              placeholder="you@example.com"
               placeholderTextColor={colors.textSubtle}
               value={email}
               onChangeText={setEmail}
@@ -112,7 +105,7 @@ export default function LoginScreen() {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={[styles.inputLabel, { color: colors.text }]}>Mot de passe</Text>
+            <Text style={[styles.inputLabel, { color: colors.text }]}>Password</Text>
             <TextInput
               style={[
                 styles.input,
@@ -122,7 +115,7 @@ export default function LoginScreen() {
                   color: colors.text,
                 },
               ]}
-              placeholder="Saisissez votre mot de passe"
+              placeholder="Enter your password"
               placeholderTextColor={colors.textSubtle}
               value={password}
               onChangeText={setPassword}
@@ -146,7 +139,7 @@ export default function LoginScreen() {
               <ActivityIndicator color={colors.primaryTextOn} />
             ) : (
               <Text style={[styles.loginBtnText, { color: colors.primaryTextOn }]}>
-                Se connecter
+                Sign In
               </Text>
             )}
           </TouchableOpacity>
@@ -154,7 +147,7 @@ export default function LoginScreen() {
           <View style={styles.secureKeychainRow}>
             <Feather name="shield" size={13} color={colors.emerald} />
             <Text style={[styles.secureKeychainText, { color: colors.textMuted }]}>
-              Routage automatique par domaine & Claims sécurisés
+              You will be taken to the workspace for your role
             </Text>
           </View>
 
@@ -163,8 +156,8 @@ export default function LoginScreen() {
             onPress={() => router.push('/(auth)/register')}
           >
             <Text style={[styles.registerLinkText, { color: colors.textMuted }]}>
-              Nouveau citoyen ?{' '}
-              <Text style={{ color: colors.accent, fontWeight: '700' }}>Créer un compte</Text>
+              New citizen?{' '}
+              <Text style={{ color: colors.accent, fontWeight: '700' }}>Create an account</Text>
             </Text>
           </TouchableOpacity>
         </View>

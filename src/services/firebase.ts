@@ -12,26 +12,28 @@ import { getFirestore, Firestore } from 'firebase/firestore';
 import { getStorage, FirebaseStorage } from 'firebase/storage';
 import { secureStorage } from './secureStorage';
 
-// Replace with your Firebase Project Configuration from the Firebase Console:
-// Project Settings > General > Your apps > Web app
-export const firebaseConfig = {
-  apiKey: 'AIzaSyYOUR_FIREBASE_API_KEY',
-  authDomain: 'citizen-reporting-mini-project.firebaseapp.com',
-  projectId: 'citizen-reporting-mini-project',
-  storageBucket: 'citizen-reporting-mini-project.appspot.com',
-  messagingSenderId: '123456789012',
-  appId: '1:123456789012:web:abcdef123456',
+const env = {
+  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
 };
 
 /**
- * Security Switch: Evaluates strictly false until real Firebase credentials are configured.
- * Demo offline preview shortcuts only run when `isFirebaseConfigured === false`.
- * With live Firebase credentials, ZERO client bypasses or demo fallbacks are allowed.
+ * True once `.env` holds a Firebase project (see `.env.example`).
+ * Otherwise the app runs in demo mode: data stays in memory and any password works.
+ * With live Firebase credentials, demo sign-in is disabled.
  */
-export const isFirebaseConfigured: boolean =
-  Boolean(firebaseConfig.apiKey) &&
-  !firebaseConfig.apiKey.includes('YOUR_FIREBASE_API_KEY') &&
-  !firebaseConfig.projectId.includes('mini-project');
+export const isFirebaseConfigured: boolean = Boolean(env.apiKey && env.projectId && env.appId);
+
+export const firebaseConfig = isFirebaseConfigured
+  ? env
+  : { apiKey: 'demo-key', projectId: 'demo-bledi', appId: 'demo-app' };
+
+/** `firestore` works on the free plan; `storage` needs the Blaze plan. */
+export const usesFirebaseStorage: boolean = process.env.EXPO_PUBLIC_PHOTO_STORAGE === 'storage';
 
 // Singleton pattern: Avoid re-initializing the Firebase app on React Native Fast Refresh
 const app: FirebaseApp = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();

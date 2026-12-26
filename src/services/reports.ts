@@ -38,7 +38,8 @@ import {
   UploadMetadata,
   deleteObject,
 } from 'firebase/storage';
-import { db, storage, isFirebaseConfigured } from './firebase';
+import { db, storage, isFirebaseConfigured, usesFirebaseStorage } from './firebase';
+import { encodePhotoForFirestore, isInlinePhoto } from './photoEncoder';
 import {
   CivicReport,
   ReportCategory,
@@ -71,8 +72,8 @@ const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png']);
 let localReportsStore: CivicReport[] = [
   {
     id: "rep_lamp_01",
-    title: "Poteau d'éclairage public incliné et dépôt d'emballages cartons",
-    description: "Un candélabre municipal penchait dangereusement vers la chaussée après un choc, avec accumulation de déchets d'emballages commerciaux au pied du mât.",
+    title: "Leaning street light and dumped cardboard boxes",
+    description: "A street light was leaning dangerously over the road after being hit, with shop packaging piled up at its base.",
     category: "lighting",
     status: "completed",
     priority: "high",
@@ -86,16 +87,16 @@ let localReportsStore: CivicReport[] = [
     userDisplayName: "Youssef Trabelsi",
     upvotesCount: 16,
     upvotedBy: ["citoyen_youssef_01","citoyen_nour_02","citoyen_sami_04"],
-    resolution: {"resolvedAt":"2026-11-21T14:30:00.000Z","resolvedBy":"staff_chiheb_001","resolvedByName":"Chiheb (Agent Municipal - Hammam Sousse)","afterImageUrl":"lamp_after.jpg","afterImagePath":"proofs/rep_lamp_01_after.jpg","notes":"Candélabre redressé et scellement renforcé. Enlèvement complet des déchets et nettoyage du trottoir par les équipes de la propreté."},
+    resolution: {"resolvedAt":"2026-11-21T14:30:00.000Z","resolvedBy":"staff_chiheb_001","resolvedByName":"Chiheb (Municipal Employee - Hammam Sousse)","afterImageUrl":"lamp_after.jpg","afterImagePath":"proofs/rep_lamp_01_after.jpg","notes":"Street light straightened and its base reinforced. The cleaning team removed all the waste and cleaned the pavement."},
     assignedTo: "staff_chiheb_001",
-    assignedToName: "Chiheb (Agent Municipal - Hammam Sousse)",
+    assignedToName: "Chiheb (Municipal Employee - Hammam Sousse)",
     createdAt: { toMillis: () => Date.now() - 3600000 * 18 },
     updatedAt: { toMillis: () => Date.now() - 3600000 * 18 },
   },
   {
     id: "rep_pothole_01",
-    title: "Affaissement et nids-de-poule inondés sur la voie d’accès",
-    description: "Multiples crevasses et flaques d’eau stagnante rendant le passage des véhicules et piétons très difficile entre les immeubles.",
+    title: "Sunken road and flooded potholes on the access road",
+    description: "Many holes and puddles of standing water make it very hard for cars and pedestrians to pass between the buildings.",
     category: "infrastructure",
     status: "completed",
     priority: "critical",
@@ -109,16 +110,16 @@ let localReportsStore: CivicReport[] = [
     userDisplayName: "Sami Ben Rejeb",
     upvotesCount: 29,
     upvotedBy: ["citoyen_sami_04","citoyen_youssef_01","citoyen_nour_02","citoyen_mehdi_03"],
-    resolution: {"resolvedAt":"2026-11-21T16:00:00.000Z","resolvedBy":"staff_chiheb_001","resolvedByName":"Chiheb (Agent Municipal - Sousse Médina)","afterImageUrl":"pothole_after.jpg","afterImagePath":"proofs/rep_pothole_01_after.jpg","notes":"Décapage du sol dégradé, pose de sous-couche compactée et nouvel enrobé bitumineux étalé sur l’ensemble de la chaussée."},
+    resolution: {"resolvedAt":"2026-11-21T16:00:00.000Z","resolvedBy":"staff_chiheb_001","resolvedByName":"Chiheb (Municipal Employee - Sousse Médina)","afterImageUrl":"pothole_after.jpg","afterImagePath":"proofs/rep_pothole_01_after.jpg","notes":"Damaged surface removed, compacted base laid and new asphalt spread over the whole road."},
     assignedTo: "staff_chiheb_001",
-    assignedToName: "Chiheb (Agent Municipal - Sousse Médina)",
+    assignedToName: "Chiheb (Municipal Employee - Sousse Médina)",
     createdAt: { toMillis: () => Date.now() - 3600000 * 26 },
     updatedAt: { toMillis: () => Date.now() - 3600000 * 26 },
   },
   {
     id: "rep_alley_01",
-    title: "Ruelle en terre battue défoncée et boueuse rendant l’accès impossible",
-    description: "Passage historique non goudronné se transformant en bourbier glissant à chaque intempérie pour les habitants du quartier.",
+    title: "Broken, muddy dirt alley that is impossible to use",
+    description: "This old unpaved alley turns into slippery mud for local residents every time it rains.",
     category: "infrastructure",
     status: "completed",
     priority: "high",
@@ -132,16 +133,16 @@ let localReportsStore: CivicReport[] = [
     userDisplayName: "Amira Jaziri",
     upvotesCount: 22,
     upvotedBy: ["citoyen_amira_07","citoyen_nour_02"],
-    resolution: {"resolvedAt":"2026-11-21T10:15:00.000Z","resolvedBy":"staff_tarak_002","resolvedByName":"Tarak (Service Voirie - Tunis)","afterImageUrl":"alley_after.jpg","afterImagePath":"proofs/rep_alley_01_after.jpg","notes":"Travaux d’assainissement souterrain achevés suivis du goudronnage intégral de la ruelle avec revêtement antidérapant."},
+    resolution: {"resolvedAt":"2026-11-21T10:15:00.000Z","resolvedBy":"staff_tarak_002","resolvedByName":"Tarak (Roads Department - Tunis)","afterImageUrl":"alley_after.jpg","afterImagePath":"proofs/rep_alley_01_after.jpg","notes":"Underground drainage work finished, then the whole alley was paved with a non-slip surface."},
     assignedTo: "staff_tarak_002",
-    assignedToName: "Tarak (Service Voirie - Tunis)",
+    assignedToName: "Tarak (Roads Department - Tunis)",
     createdAt: { toMillis: () => Date.now() - 3600000 * 32 },
     updatedAt: { toMillis: () => Date.now() - 3600000 * 32 },
   },
   {
     id: "rep_grass_trash_01",
-    title: "Dépotoir sauvage de plastique et bouteilles dans l’espace vert",
-    description: "Amas d’immondices dissimulés dans les herbes hautes près du parc municipal créant une pollution visuelle et environnementale.",
+    title: "Plastic and bottles dumped in the green space",
+    description: "Piles of rubbish hidden in the tall grass near the municipal park are polluting the area.",
     category: "sanitation",
     status: "completed",
     priority: "medium",
@@ -155,16 +156,16 @@ let localReportsStore: CivicReport[] = [
     userDisplayName: "Fatma Ben Salem",
     upvotesCount: 15,
     upvotedBy: ["citoyen_fatma_08","citoyen_sami_04"],
-    resolution: {"resolvedAt":"2026-11-21T18:45:00.000Z","resolvedBy":"staff_anis_003","resolvedByName":"Anis (Direction de l’Environnement - La Marsa)","afterImageUrl":"grass_trash_after.jpg","afterImagePath":"proofs/rep_grass_trash_01_after.jpg","notes":"Opération de ratissage écologique : collecte de tous les déchets plastiques et verre, et fauchage propre de la parcelle."},
+    resolution: {"resolvedAt":"2026-11-21T18:45:00.000Z","resolvedBy":"staff_anis_003","resolvedByName":"Anis (Environment Department - La Marsa)","afterImageUrl":"grass_trash_after.jpg","afterImagePath":"proofs/rep_grass_trash_01_after.jpg","notes":"Clean-up done: all plastic and glass waste collected, and the grass cut."},
     assignedTo: "staff_anis_003",
-    assignedToName: "Anis (Direction de l’Environnement - La Marsa)",
+    assignedToName: "Anis (Environment Department - La Marsa)",
     createdAt: { toMillis: () => Date.now() - 3600000 * 12 },
     updatedAt: { toMillis: () => Date.now() - 3600000 * 12 },
   },
   {
     id: "rep_pending_01",
-    title: "Fissuration majeure et effondrement de chaussée sur la route de ceinture",
-    description: "L’asphalte s’est fracturé sur plusieurs mètres avec des déformations profondes risquant de causer des accidents de motos et des crevaisons aux heures de pointe.",
+    title: "Major cracks and road collapse on the ring road",
+    description: "The asphalt has cracked over several metres. The deep damage could cause motorbike accidents and flat tyres at rush hour.",
     category: "infrastructure",
     status: "pending",
     priority: "critical",
@@ -186,8 +187,8 @@ let localReportsStore: CivicReport[] = [
   },
   {
     id: "rep_pending_02",
-    title: "Débordement de benne municipale et accumulation de cartons sauvages",
-    description: "La benne d’ordures ménagères est saturée depuis 48 heures. Les sacs poubelles et emballages s’étalent sur la chaussée, dégageant des odeurs nauséabondes.",
+    title: "Overflowing municipal bin and dumped cardboard",
+    description: "The household waste bin has been full for 48 hours. Rubbish bags and packaging are spreading over the road and smell very bad.",
     category: "sanitation",
     status: "pending",
     priority: "high",
@@ -209,8 +210,8 @@ let localReportsStore: CivicReport[] = [
   },
   {
     id: "rep_pending_03",
-    title: "Effondrement béant d’un regard d’égout comblé de gravats",
-    description: "Un affaissement critique du trottoir a créé un trou profond de plus de 50 cm. Des riverains y ont déposé un carton pour alerter les automobilistes.",
+    title: "Collapsed sewer manhole filled with rubble",
+    description: "The pavement has collapsed and left a hole more than 50 cm deep. Residents put a cardboard box in it to warn drivers.",
     category: "infrastructure",
     status: "pending",
     priority: "critical",
@@ -232,8 +233,8 @@ let localReportsStore: CivicReport[] = [
   },
   {
     id: "rep_pending_04",
-    title: "Inondation et stagnation d’eaux pluviales dans une ruelle résidentielle",
-    description: "Suite aux pluies récentes, les eaux pluviales sont bloquées sans écoulement devant les entrées des maisons, formant une marre boueuse insalubre.",
+    title: "Flooding and standing rainwater in a residential alley",
+    description: "After the recent rain, water cannot drain away and has formed a dirty, muddy pool in front of the houses.",
     category: "water",
     status: "pending",
     priority: "medium",
@@ -261,7 +262,7 @@ let localCommentsStore: Record<string, ReportComment[]> = {
       id: 'cmt_001',
       reportId: 'rep_zarzis_001',
       userId: 'demo_employee_uid',
-      userDisplayName: 'Chiheb (Agent Municipal)',
+      userDisplayName: 'Chiheb (Municipal Employee)',
       userRole: 'employee',
       text: 'Scheduled sanitation truck inspection for tomorrow morning.',
       createdAt: { toMillis: () => Date.now() - 3600000 * 2 },
@@ -318,6 +319,13 @@ export async function uploadMediaToStorage(params: {
   }
 
   try {
+    if (!usesFirebaseStorage) {
+      return await encodePhotoForFirestore(
+        params.uri,
+        params.purpose === 'avatar' ? 'avatar' : 'report'
+      );
+    }
+
     const response = await fetch(params.uri);
     const blob = await response.blob();
 
@@ -875,13 +883,13 @@ export async function adminUpdateReport(
   }
 ): Promise<void> {
   if (patch.title !== undefined && patch.title.trim().length < 3) {
-    throw new AppSecurityError('invalid-argument', 'Le titre doit contenir au moins 3 caractères.');
+    throw new AppSecurityError('invalid-argument', 'The title must be at least 3 characters long.');
   }
   if (patch.description !== undefined && patch.description.trim().length < 5) {
-    throw new AppSecurityError('invalid-argument', 'La description doit contenir au moins 5 caractères.');
+    throw new AppSecurityError('invalid-argument', 'The description must be at least 5 characters long.');
   }
   if (patch.region !== undefined && !patch.region.trim()) {
-    throw new AppSecurityError('invalid-argument', 'La délégation / Mo3tamdiya ne peut pas être vide.');
+    throw new AppSecurityError('invalid-argument', 'The district cannot be empty.');
   }
 
   if (!isFirebaseConfigured) {
@@ -912,7 +920,7 @@ export async function adminUpdateReport(
 
     await updateDoc(doc(db, REPORTS_COLLECTION, reportId), cleanedPatch);
   } catch (err) {
-    throw normalizeSecurityError(err, 'Impossible de mettre à jour le signalement. Droits administrateur requis.');
+    throw normalizeSecurityError(err, 'Could not update the report. Administrator rights are required.');
   }
 }
 
@@ -933,7 +941,7 @@ export async function deleteReportWithStorageCleanup(params: {
   const { report, reason, adminUid, adminName, karmaPenalty } = params;
 
   if (!reason || reason.trim().length < 3) {
-    throw new AppSecurityError('invalid-argument', 'Un motif de modération obligatoire est requis.');
+    throw new AppSecurityError('invalid-argument', 'A reason for deletion is required.');
   }
 
   if (!isFirebaseConfigured) {
@@ -941,7 +949,7 @@ export async function deleteReportWithStorageCleanup(params: {
       ...report,
       deletionReason: reason.trim(),
       deletedBy: adminUid || 'admin',
-      deletedByName: adminName || 'Admin Arij',
+      deletedByName: adminName || 'Administrator',
       archivedAt: new Date().toISOString(),
     });
 
@@ -952,7 +960,7 @@ export async function deleteReportWithStorageCleanup(params: {
 
   try {
     // 1. Delete associated images from Firebase Storage
-    if (report.imagePath) {
+    if (report.imagePath && !isInlinePhoto(report.imageUrl)) {
       try {
         const evidenceRef = ref(storage, report.imagePath);
         await deleteObject(evidenceRef);
@@ -961,7 +969,7 @@ export async function deleteReportWithStorageCleanup(params: {
       }
     }
 
-    if (report.resolution?.afterImagePath) {
+    if (report.resolution?.afterImagePath && !isInlinePhoto(report.resolution.afterImageUrl)) {
       try {
         const afterRef = ref(storage, report.resolution.afterImagePath);
         await deleteObject(afterRef);
@@ -995,7 +1003,7 @@ export async function deleteReportWithStorageCleanup(params: {
     // 4. Delete report document from active Firestore collection
     await deleteDoc(doc(db, REPORTS_COLLECTION, report.id));
   } catch (err) {
-    throw normalizeSecurityError(err, 'Échec de la suppression et modération du signalement.');
+    throw normalizeSecurityError(err, 'Could not delete the report.');
   }
 }
 

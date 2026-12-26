@@ -27,10 +27,10 @@ export const onReportCreated = onDocumentCreated(
       return;
     }
 
-    const reportRegion = report.region || "Municipalité";
-    const notifTitle = `🚨 Nouveau Signalement - ${reportRegion}`;
-    const categoryLabel = (report.category || "SIGNALEMENT").toUpperCase();
-    const notifBody = `${categoryLabel} : ${report.title}. Appuyez pour consulter.`;
+    const reportRegion = report.region || "Municipality";
+    const notifTitle = `🚨 New Report - ${reportRegion}`;
+    const categoryLabel = (report.category || "REPORT").toUpperCase();
+    const notifBody = `${categoryLabel}: ${report.title}. Tap to view.`;
     const notifData = {
       type: "NEW_REPORT",
       reportId: reportId,

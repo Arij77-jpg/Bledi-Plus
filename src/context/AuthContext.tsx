@@ -1,14 +1,14 @@
 /**
- * Zero-Trust Authentication & Custom-Claims RBAC Context (`src/context/AuthContext.tsx`)
+ * Authentication & Role Context (`src/context/AuthContext.tsx`)
  *
  * Security Guarantees:
- * 1. Verified roles (`citizen` | `employee` | `admin`) are extracted strictly from
- *    cryptographically signed Firebase Auth Custom Claims (`getIdTokenResult()`),
- *    NEVER trusted from client-writable Firestore user documents.
- * 2. Uses `onIdTokenChanged` so Custom Claim updates & token revocations reflect immediately.
+ * 1. The role (`civil` | `employee` | `admin`) is read from the server document
+ *    `/users/{uid}`. firestore.rules only lets an admin change `role`,
+ *    `assignedRegion` and `isActive`, so users cannot promote themselves.
+ * 2. The document is watched live, so promotions and suspensions apply immediately.
  * 3. Persists session metadata using encrypted `expo-secure-store` (Keychain/Keystore),
  *    never unencrypted AsyncStorage.
- * 4. Public `signUp` creates strictly `citizen` accounts (no client-side role selection).
+ * 4. Public `signUp` creates strictly citizen accounts (no client-side role selection).
  * 5. Offline demo mode is strictly gated on `!isFirebaseConfigured` so live builds have
  *    zero client-side authentication or role bypasses.
  */
@@ -16,17 +16,18 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import {
   User,
-  onIdTokenChanged,
+  onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signOut as fbSignOut,
   updateProfile,
   deleteUser,
 } from 'firebase/auth';
-import { doc, setDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { doc, getDocFromServer, setDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { auth, db, isFirebaseConfigured } from '../services/firebase';
 import { secureStorage } from '../services/secureStorage';
 import { UserProfile, UserRole } from '../types/report';
+import { isInlinePhoto } from '../services/photoEncoder';
 import { uploadUserProfileAvatar } from '../services/reports';
 import { AppSecurityError, normalizeSecurityError } from '../utils/errors';
 
@@ -76,12 +77,14 @@ export function calculateBadge(points: number): UserProfile['badge'] {
   return 'Novice Watcher';
 }
 
-function parseVerifiedClaimRole(claims: Record<string, unknown> | undefined): UserRole {
-  const candidate = claims?.role;
-  if (typeof candidate === 'string' && VALID_ROLES.has(candidate as UserRole)) {
-    return candidate as UserRole;
-  }
-  return 'civil';
+/** Reads role, region and status from `/users/{uid}`. Suspended staff lose their role. */
+function parseAccess(data: Record<string, any> | undefined) {
+  const isActive = data?.isActive !== false;
+  const storedRole: UserRole = VALID_ROLES.has(data?.role) ? data?.role : 'civil';
+  const role: UserRole = isActive ? storedRole : 'civil';
+  const region =
+    role !== 'civil' && typeof data?.assignedRegion === 'string' ? data.assignedRegion : null;
+  return { role, region, isActive, isSuper: role === 'admin' && region === 'ALL' };
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -141,7 +144,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (isMounted) setLoading(false);
     }, 1200);
 
-    const unsubscribeAuth = onIdTokenChanged(auth, async (firebaseUser) => {
+    const unsubscribeAuth = onAuthStateChanged(auth, async (firebaseUser) => {
       if (!isMounted) return;
       clearTimeout(offlineSafetyTimer);
 
@@ -151,66 +154,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (firebaseUser) {
-        let verifiedRole: UserRole = 'citizen';
-        let tokenRegion: string | null = null;
-        let tokenIsSuper = false;
-
-        try {
-          // Extract RBAC role & regional claims exclusively from cryptographically signed Custom Claims
-          const tokenResult = await firebaseUser.getIdTokenResult();
-          verifiedRole = parseVerifiedClaimRole(tokenResult.claims);
-          if (typeof tokenResult.claims.assignedRegion === 'string') {
-            tokenRegion = tokenResult.claims.assignedRegion;
-          }
-          tokenIsSuper = Boolean(tokenResult.claims.isSuperAdmin || tokenRegion === 'ALL');
-
-          if (isMounted) {
-            setClaimsVerified(true);
-            setRole(verifiedRole);
-            setAssignedRegion(tokenRegion);
-            setIsSuperAdmin(tokenIsSuper);
-            setUser(firebaseUser);
-          }
-        } catch {
-          if (isMounted) {
-            setClaimsVerified(false);
-            setRole('civil');
-            setAssignedRegion(null);
-            setIsSuperAdmin(false);
-            setUser(firebaseUser);
-          }
-        }
+        setUser(firebaseUser);
 
         const userDocRef = doc(db, USERS_COLLECTION, firebaseUser.uid);
         unsubscribeProfile = onSnapshot(
           userDocRef,
           (snap) => {
             if (!isMounted) return;
-            const data = snap.exists() ? snap.data() : {};
+            const data = snap.data();
             const points = Number(data?.points || 0);
-            const resolvedRegion =
-              tokenRegion ??
-              (typeof data?.assignedRegion === 'string'
-                ? data.assignedRegion
-                : verifiedRole === 'admin'
-                  ? 'Sousse Médina'
-                  : null);
-            const resolvedSuper =
-              tokenIsSuper || Boolean(data?.isSuperAdmin || resolvedRegion === 'ALL');
+            const access = parseAccess(data);
 
-            setAssignedRegion(resolvedRegion);
-            setIsSuperAdmin(resolvedSuper);
+            setRole(access.role);
+            setAssignedRegion(access.region);
+            setIsSuperAdmin(access.isSuper);
+            setClaimsVerified(!snap.metadata.fromCache);
 
-            // Authoritative role always originates from Token Custom Claims, NEVER data.role
             setUserProfile({
               uid: firebaseUser.uid,
               email: firebaseUser.email || '',
               displayName: data?.displayName || firebaseUser.displayName || 'Citizen',
               photoURL: data?.photoURL || firebaseUser.photoURL || null,
-              role: verifiedRole,
-              assignedRegion: resolvedRegion,
-              isSuperAdmin: resolvedSuper,
-              isActive: data?.isActive !== false,
+              role: access.role,
+              assignedRegion: access.region,
+              isSuperAdmin: access.isSuper,
+              isActive: access.isActive,
               pushToken: data?.pushToken || null,
               points,
               badge: calculateBadge(points),
@@ -221,14 +189,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           },
           () => {
             if (!isMounted) return;
+            setRole('civil');
+            setAssignedRegion(null);
+            setIsSuperAdmin(false);
+            setClaimsVerified(false);
             setUserProfile({
               uid: firebaseUser.uid,
               email: firebaseUser.email || '',
               displayName: firebaseUser.displayName || 'Citizen',
               photoURL: firebaseUser.photoURL || null,
-              role: verifiedRole,
-              assignedRegion: tokenRegion,
-              isSuperAdmin: tokenIsSuper,
+              role: 'civil',
+              assignedRegion: null,
+              isSuperAdmin: false,
               pushToken: null,
               points: 0,
               badge: 'Novice Watcher',
@@ -260,41 +232,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
-  /**
-   * Forces Firebase ID token refresh so newly assigned Admin/Employee claims take
-   * effect without requiring the user to clear app data.
-   */
+  /** Reloads the role from the server; the live listener then updates the profile. */
   const refreshClaims = useCallback(async (): Promise<UserRole> => {
     const currentUser = auth.currentUser;
     if (!currentUser) {
       return role;
     }
     try {
-      const tokenResult = await currentUser.getIdTokenResult(true);
-      const nextRole = parseVerifiedClaimRole(tokenResult.claims);
-      const claimRegion =
-        typeof tokenResult.claims.assignedRegion === 'string'
-          ? tokenResult.claims.assignedRegion
-          : null;
-      const claimSuper = Boolean(tokenResult.claims.isSuperAdmin || claimRegion === 'ALL');
-
-      setRole(nextRole);
-      setAssignedRegion(claimRegion);
-      setIsSuperAdmin(claimSuper);
-      setClaimsVerified(true);
-      setUserProfile((prev) =>
-        prev
-          ? {
-              ...prev,
-              role: nextRole,
-              assignedRegion: claimRegion,
-              isSuperAdmin: claimSuper,
-            }
-          : prev
-      );
-      return nextRole;
+      const snap = await getDocFromServer(doc(db, USERS_COLLECTION, currentUser.uid));
+      return parseAccess(snap.data()).role;
     } catch (err) {
-      throw normalizeSecurityError(err, 'Unable to refresh security token. Please sign in again.');
+      throw normalizeSecurityError(err, 'Unable to reload your role. Please try again.');
     }
   }, [role]);
 
@@ -318,12 +266,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     try {
-      const cred = await signInWithEmailAndPassword(auth, cleanEmail, pass);
-      const tokenResult = await cred.user.getIdTokenResult();
-      const verifiedRole = parseVerifiedClaimRole(tokenResult.claims);
-      setRole(verifiedRole);
-      setClaimsVerified(true);
+      // Stays "loading" until the profile listener has read the role
+      setLoading(true);
+      await signInWithEmailAndPassword(auth, cleanEmail, pass);
     } catch (err) {
+      setLoading(false);
       throw normalizeSecurityError(err, 'Authentication failed. Check your credentials.');
     }
   };
@@ -348,7 +295,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (lowerEmail.endsWith('@bledi.admin.tn') || lowerEmail.endsWith('@bledi.employee.tn')) {
       throw new AppSecurityError(
         'permission-denied',
-        'Ce domaine est réservé au personnel municipal. Veuillez utiliser une adresse e-mail personnelle.',
+        'This domain is reserved for municipal staff. Please use a personal email address.',
         true
       );
     }
@@ -379,6 +326,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     try {
+      setLoading(true);
       const creds = await createUserWithEmailAndPassword(auth, cleanEmail, pass);
       await updateProfile(creds.user, { displayName: cleanName });
 
@@ -397,6 +345,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
+      setLoading(false);
       throw normalizeSecurityError(err, 'Could not complete account registration.');
     }
   };
@@ -464,7 +413,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localImageUri,
       });
 
-      if (auth.currentUser) {
+      // Firebase Auth rejects long URLs, so inline photos live only in Firestore
+      if (auth.currentUser && !isInlinePhoto(downloadUrl)) {
         await updateProfile(auth.currentUser, { photoURL: downloadUrl });
       }
 
@@ -548,25 +498,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const presets: Record<UserRole, { uid: string; name: string; email: string; points: number }> = {
       civil: {
         uid: 'demo_civil_uid',
-        name: 'Citoyen Bledi+',
+        name: 'Bledi+ Citizen',
         email: customEmail || 'citoyen@gmail.com',
         points: 35,
       },
       citizen: {
         uid: 'demo_citizen_uid',
-        name: 'Amine Ben Salem (Citoyen)',
+        name: 'Amine Ben Salem (Citizen)',
         email: customEmail || 'amine@gmail.com',
         points: 35,
       },
       employee: {
         uid: 'staff_chiheb_001',
-        name: 'Chiheb (Agent Municipal)',
+        name: 'Chiheb (Municipal Employee)',
         email: customEmail || 'chiheb@bledi.employee.tn',
         points: 180,
       },
       admin: {
         uid: 'staff_arij_001',
-        name: superAdmin ? 'Arij (Super-Admin Bledi+)' : 'Arij (Administratrice Municipale)',
+        name: superAdmin ? 'Arij (Super-Admin Bledi+)' : 'Arij (Municipal Administrator)',
         email: customEmail || (superAdmin ? 'arij.superadmin@bledi.admin.tn' : 'arij@bledi.admin.tn'),
         points: 320,
       },

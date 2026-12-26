@@ -114,10 +114,10 @@ export default function FeedScreen() {
           <Ionicons name="shield-checkmark" size={20} color={colors.emerald} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.staffBannerTitle, { color: colors.emerald }]}>
-              Connecté : Arij (Administratrice Municipale)
+              Signed in: {userProfile?.displayName || 'Administrator'}
             </Text>
             <Text style={[styles.staffBannerAction, { color: colors.text }]}>
-              Ouvrir le Panneau d'Administration Bledi+ ➔
+              Open the Bledi+ Admin Console ➔
             </Text>
           </View>
         </TouchableOpacity>
@@ -136,10 +136,10 @@ export default function FeedScreen() {
           <Feather name="truck" size={18} color={colors.accent} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.staffBannerTitle, { color: colors.accent }]}>
-              Connecté : Chiheb (Agent de Terrain)
+              Signed in: {userProfile?.displayName || 'Municipal Employee'}
             </Text>
             <Text style={[styles.staffBannerAction, { color: colors.text }]}>
-              Ouvrir la File d'Intervention des Travaux ➔
+              Open the Work Queue ➔
             </Text>
           </View>
         </TouchableOpacity>
@@ -347,7 +347,7 @@ export default function FeedScreen() {
           <Text style={[styles.emptySubtitle, { color: colors.textMuted }]}>
             {hasActiveFilters
               ? 'No civic incidents match your active category or status filters.'
-              : 'تصويرة منّك، وبلادنا تزيان بينا — ساهم في تحسين حيك واكسب نقاط المواطنة الإيجابية.'}
+              : 'Report a problem in your area and earn civic points.'}
           </Text>
 
           {hasActiveFilters ? (

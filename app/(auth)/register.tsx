@@ -51,7 +51,7 @@ export default function RegisterScreen() {
     const cleanPass = password.trim();
 
     if (!cleanName || !cleanEmail || !cleanPass) {
-      Alert.alert('Champs requis', 'Veuillez remplir tous les champs obligatoires.');
+      Alert.alert('Missing Fields', 'Please fill in all the fields.');
       return;
     }
 
@@ -59,14 +59,14 @@ export default function RegisterScreen() {
     if (cleanEmail.endsWith('@bledi.admin.tn') || cleanEmail.endsWith('@bledi.employee.tn')) {
       triggerLightHaptic();
       Alert.alert(
-        'Domaine réservé',
-        'Ce domaine est réservé au personnel municipal. Veuillez utiliser une adresse e-mail personnelle.'
+        'Reserved Domain',
+        'This domain is reserved for municipal staff. Please use a personal email address.'
       );
       return;
     }
 
     if (cleanPass.length < 6) {
-      Alert.alert('Mot de passe trop court', 'Le mot de passe doit comporter au moins 6 caractères.');
+      Alert.alert('Password Too Short', 'The password must be at least 6 characters long.');
       return;
     }
 
@@ -76,9 +76,9 @@ export default function RegisterScreen() {
       // Zero-Trust: strictly registers a `civil` citizen account
       await signUp(cleanEmail, cleanPass, cleanName);
       triggerSuccessHaptic();
-      router.replace('/(tabs)');
+      // app/(auth)/_layout.tsx then opens the report feed
     } catch (err) {
-      Alert.alert('Erreur d\'inscription', getSafeErrorMessage(err));
+      Alert.alert('Sign Up Failed', getSafeErrorMessage(err));
     } finally {
       setLoading(false);
     }

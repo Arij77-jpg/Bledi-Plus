@@ -41,7 +41,7 @@ import { AppSecurityError, normalizeSecurityError } from '../utils/errors';
 export let localStaffStore: StaffMember[] = [
   {
     uid: 'staff_chiheb_001',
-    displayName: 'Chiheb (Agent Municipal)',
+    displayName: 'Chiheb (Municipal Employee)',
     email: 'chiheb@bledi.employee.tn',
     role: 'employee',
     assignedRegion: 'Sousse Médina',
@@ -114,7 +114,7 @@ export function subscribeToStaffMembers(
           const data = docSnap.data();
           return {
             uid: docSnap.id,
-            displayName: data.displayName || 'Agent Municipal',
+            displayName: data.displayName || 'Municipal Employee',
             email: data.email || '',
             role: 'employee',
             assignedRegion: data.assignedRegion || 'Sousse Médina',
@@ -126,11 +126,11 @@ export function subscribeToStaffMembers(
         onUpdate(staffList);
       },
       (err) => {
-        onError?.(normalizeSecurityError(err, 'Impossible de charger la liste du personnel.'));
+        onError?.(normalizeSecurityError(err, 'Could not load the staff list.'));
       }
     );
   } catch (err) {
-    onError?.(normalizeSecurityError(err, 'Erreur lors de la connexion au répertoire du personnel.'));
+    onError?.(normalizeSecurityError(err, 'Could not connect to the staff directory.'));
     return () => {};
   }
 }
@@ -151,24 +151,24 @@ export async function createEmployeeAccount(params: {
   const trimmedRegion = params.assignedRegion.trim();
 
   if (trimmedName.length < 2) {
-    throw new AppSecurityError('invalid-argument', 'Le nom complet doit contenir au moins 2 caractères.');
+    throw new AppSecurityError('invalid-argument', 'The full name must be at least 2 characters long.');
   }
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(trimmedEmail)) {
-    throw new AppSecurityError('invalid-argument', 'Adresse email officielle invalide.');
+    throw new AppSecurityError('invalid-argument', 'The official email address is not valid.');
   }
   if (trimmedPass.length < 6) {
-    throw new AppSecurityError('invalid-argument', 'Le mot de passe temporaire doit comporter au moins 6 caractères.');
+    throw new AppSecurityError('invalid-argument', 'The temporary password must be at least 6 characters long.');
   }
   if (!trimmedRegion) {
-    throw new AppSecurityError('invalid-argument', 'Veuillez sélectionner une Délégation / Mo3tamdiya.');
+    throw new AppSecurityError('invalid-argument', 'Please select a district.');
   }
 
   // DEMO MODE: register locally and notify subscribers
   if (!isFirebaseConfigured) {
     const existing = localStaffStore.find((s) => s.email === trimmedEmail);
     if (existing) {
-      throw new AppSecurityError('already-exists', `Un agent avec l'adresse ${trimmedEmail} existe déjà.`);
+      throw new AppSecurityError('already-exists', `An employee with the address ${trimmedEmail} already exists.`);
     }
 
     const newUid = `emp_${Date.now()}`;
@@ -227,9 +227,9 @@ export async function createEmployeeAccount(params: {
     return { uid: newUid, email: trimmedEmail };
   } catch (err: any) {
     if (err?.code === 'auth/email-already-in-use') {
-      throw new AppSecurityError('already-exists', `Cet email (${trimmedEmail}) est déjà utilisé.`);
+      throw new AppSecurityError('already-exists', `This email (${trimmedEmail}) is already in use.`);
     }
-    throw normalizeSecurityError(err, 'Échec de la création du compte employé municipal.');
+    throw normalizeSecurityError(err, 'Could not create the employee account.');
   } finally {
     // Teardown the secondary app so no dangling instance remains
     await deleteApp(secondaryApp).catch(() => {});
@@ -259,7 +259,7 @@ export async function toggleEmployeeStatus(uid: string, nextStatus: boolean): Pr
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
-    throw normalizeSecurityError(err, 'Impossible de modifier le statut de l\'agent.');
+    throw normalizeSecurityError(err, 'Could not change the status of the employee.');
   }
 }
 
@@ -269,7 +269,7 @@ export async function toggleEmployeeStatus(uid: string, nextStatus: boolean): Pr
 export async function updateEmployeeRegion(uid: string, newRegion: string): Promise<void> {
   const cleanRegion = newRegion.trim();
   if (!cleanRegion) {
-    throw new AppSecurityError('invalid-argument', 'Délégation invalide.');
+    throw new AppSecurityError('invalid-argument', 'This district is not valid.');
   }
 
   if (!isFirebaseConfigured) {
@@ -291,6 +291,6 @@ export async function updateEmployeeRegion(uid: string, newRegion: string): Prom
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
-    throw normalizeSecurityError(err, 'Impossible de réaffecter la délégation.');
+    throw normalizeSecurityError(err, 'Could not change the district.');
   }
 }

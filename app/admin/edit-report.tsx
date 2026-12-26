@@ -46,32 +46,32 @@ import { getSafeErrorMessage } from '../../src/utils/errors';
 import { resolveImageSource } from '../../src/utils/imageResolver';
 
 const CATEGORIES: { id: ReportCategory; label: string; icon: string }[] = [
-  { id: 'infrastructure', label: 'Voirie & Route', icon: 'tool' },
-  { id: 'sanitation', label: 'Propreté & Déchets', icon: 'trash-2' },
-  { id: 'lighting', label: 'Éclairage Public', icon: 'sun' },
-  { id: 'water', label: 'Eau & Assainissement', icon: 'droplet' },
-  { id: 'other', label: 'Autre Service', icon: 'help-circle' },
+  { id: 'infrastructure', label: 'Infrastructure & Roads', icon: 'tool' },
+  { id: 'sanitation', label: 'Sanitation & Waste', icon: 'trash-2' },
+  { id: 'lighting', label: 'Public Lighting', icon: 'sun' },
+  { id: 'water', label: 'Water & Sewage', icon: 'droplet' },
+  { id: 'other', label: 'Other', icon: 'help-circle' },
 ];
 
 const PRIORITIES: { id: ReportPriority; label: string; color: string }[] = [
-  { id: 'low', label: 'Faible', color: '#10B981' },
-  { id: 'medium', label: 'Moyenne', color: '#3B82F6' },
-  { id: 'high', label: 'Élevée', color: '#F59E0B' },
-  { id: 'critical', label: 'Critique', color: '#EF4444' },
+  { id: 'low', label: 'Low', color: '#10B981' },
+  { id: 'medium', label: 'Medium', color: '#3B82F6' },
+  { id: 'high', label: 'High', color: '#F59E0B' },
+  { id: 'critical', label: 'Critical', color: '#EF4444' },
 ];
 
 const STATUSES: { id: ReportStatus; label: string }[] = [
-  { id: 'pending', label: 'En attente' },
-  { id: 'in_progress', label: 'En cours' },
-  { id: 'resolved', label: 'Résolu' },
+  { id: 'pending', label: 'Pending' },
+  { id: 'in_progress', label: 'In Progress' },
+  { id: 'resolved', label: 'Resolved' },
 ];
 
 const MODERATION_REASONS = [
-  { id: 'spam', label: 'Spam / Faux signalement', defaultPenalty: true },
-  { id: 'inappropriate', label: 'Photo inappropriée ou offensante', defaultPenalty: true },
-  { id: 'duplicate', label: 'Doublon / Signalement invalide', defaultPenalty: false },
-  { id: 'out_of_scope', label: 'Hors compétence municipale', defaultPenalty: false },
-  { id: 'other', label: 'Autre motif administratif', defaultPenalty: false },
+  { id: 'spam', label: 'Spam / Fake report', defaultPenalty: true },
+  { id: 'inappropriate', label: 'Inappropriate or offensive photo', defaultPenalty: true },
+  { id: 'duplicate', label: 'Duplicate / Invalid report', defaultPenalty: false },
+  { id: 'out_of_scope', label: 'Not a municipal matter', defaultPenalty: false },
+  { id: 'other', label: 'Other administrative reason', defaultPenalty: false },
 ];
 
 export default function EditReportScreen() {
@@ -115,7 +115,7 @@ export default function EditReportScreen() {
           setStatus(data.status);
         }
       } catch (err) {
-        Alert.alert('Erreur', getSafeErrorMessage(err));
+        Alert.alert('Error', getSafeErrorMessage(err));
       } finally {
         setLoading(false);
       }
@@ -127,12 +127,12 @@ export default function EditReportScreen() {
     if (!report) return;
     if (title.trim().length < 3) {
       triggerWarningHaptic();
-      Alert.alert('Titre trop court', 'Le titre doit comporter au moins 3 caractères.');
+      Alert.alert('Title Too Short', 'The title must be at least 3 characters long.');
       return;
     }
     if (description.trim().length < 5) {
       triggerWarningHaptic();
-      Alert.alert('Description trop courte', 'La description doit comporter au moins 5 caractères.');
+      Alert.alert('Description Too Short', 'The description must be at least 5 characters long.');
       return;
     }
 
@@ -149,12 +149,12 @@ export default function EditReportScreen() {
       });
 
       triggerSuccessHaptic();
-      Alert.alert('Modifications Enregistrées', 'La réclamation a été mise à jour avec succès.', [
+      Alert.alert('Changes Saved', 'The report has been updated.', [
         { text: 'OK', onPress: () => router.back() },
       ]);
     } catch (err) {
       triggerWarningHaptic();
-      Alert.alert('Erreur de mise à jour', getSafeErrorMessage(err));
+      Alert.alert('Update Failed', getSafeErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -162,7 +162,7 @@ export default function EditReportScreen() {
 
   const handleConfirmDelete = async () => {
     if (!report) return;
-    const finalReason = selectedReason === 'Autre motif administratif' && customReason.trim()
+    const finalReason = selectedReason === 'Other administrative reason' && customReason.trim()
       ? customReason.trim()
       : selectedReason;
 
@@ -180,12 +180,12 @@ export default function EditReportScreen() {
       triggerSuccessHaptic();
       setShowDeleteModal(false);
       Alert.alert(
-        'Réclamation Supprimée',
-        `Le signalement a été supprimé de la base active et archivé pour le motif : "${finalReason}".\nLes images associées ont été purgées du serveur Storage.`,
+        'Report Deleted',
+        `The report has been deleted and a copy is kept in the archive.\nReason: "${finalReason}".`,
         [{ text: 'OK', onPress: () => router.back() }]
       );
     } catch (err) {
-      Alert.alert('Échec de la suppression', getSafeErrorMessage(err));
+      Alert.alert('Deletion Failed', getSafeErrorMessage(err));
     } finally {
       setDeleting(false);
     }
@@ -196,7 +196,7 @@ export default function EditReportScreen() {
       <View style={[styles.center, { backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={colors.primary} />
         <Text style={[styles.loadingText, { color: colors.textMuted }]}>
-          Chargement de la réclamation...
+          Loading report...
         </Text>
       </View>
     );
@@ -206,12 +206,12 @@ export default function EditReportScreen() {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
         <Feather name="alert-circle" size={48} color={colors.danger} />
-        <Text style={[styles.emptyTitle, { color: colors.text }]}>Signalement Introuvable</Text>
+        <Text style={[styles.emptyTitle, { color: colors.text }]}>Report Not Found</Text>
         <TouchableOpacity
           onPress={() => router.back()}
           style={[styles.backBtn, { backgroundColor: colors.primary }]}
         >
-          <Text style={{ color: colors.primaryTextOn, fontWeight: '700' }}>Retour</Text>
+          <Text style={{ color: colors.primaryTextOn, fontWeight: '700' }}>Go Back</Text>
         </TouchableOpacity>
       </View>
     );
@@ -232,11 +232,11 @@ export default function EditReportScreen() {
               </Text>
             </View>
             <Text style={[styles.citizenAuthor, { color: colors.textMuted }]}>
-              Signalé par : {report.userDisplayName || 'Citoyen'}
+              Reported by: {report.userDisplayName || 'Citizen'}
             </Text>
           </View>
           <Text style={[styles.bannerTitle, { color: colors.text }]}>
-            Édition Administrative & Modération
+            Edit & Moderate Report
           </Text>
         </View>
 
@@ -247,7 +247,7 @@ export default function EditReportScreen() {
             <View style={[styles.imagePathTag, { backgroundColor: 'rgba(0,0,0,0.6)' }]}>
               <Feather name="image" size={11} color="#FFF" />
               <Text style={styles.imagePathText}>
-                {report.imagePath || 'Preuve citoyenne'}
+                {report.imagePath || 'Citizen photo'}
               </Text>
             </View>
           </View>
@@ -256,12 +256,12 @@ export default function EditReportScreen() {
         {/* 1. EDITABLE METADATA */}
         <View style={[styles.card, { backgroundColor: colors.card }, hairlineBorder]}>
           <Text style={[styles.cardSectionTitle, { color: colors.text }]}>
-            Informations du Signalement
+            Report Details
           </Text>
 
           {/* Title */}
           <View style={styles.formGroup}>
-            <Text style={[styles.fieldLabel, { color: colors.text }]}>Titre</Text>
+            <Text style={[styles.fieldLabel, { color: colors.text }]}>Title</Text>
             <TextInput
               style={[
                 styles.input,
@@ -269,14 +269,14 @@ export default function EditReportScreen() {
               ]}
               value={title}
               onChangeText={setTitle}
-              placeholder="Titre clair et précis"
+              placeholder="Clear, specific title"
               placeholderTextColor={colors.textMuted}
             />
           </View>
 
           {/* Description */}
           <View style={styles.formGroup}>
-            <Text style={[styles.fieldLabel, { color: colors.text }]}>Description Détaillée</Text>
+            <Text style={[styles.fieldLabel, { color: colors.text }]}>Description</Text>
             <TextInput
               style={[
                 styles.textArea,
@@ -284,7 +284,7 @@ export default function EditReportScreen() {
               ]}
               value={description}
               onChangeText={setDescription}
-              placeholder="Description des faits"
+              placeholder="Describe the problem"
               placeholderTextColor={colors.textMuted}
               multiline
               numberOfLines={4}
@@ -293,7 +293,7 @@ export default function EditReportScreen() {
 
           {/* Category Selector Chips */}
           <View style={styles.formGroup}>
-            <Text style={[styles.fieldLabel, { color: colors.text }]}>Catégorie</Text>
+            <Text style={[styles.fieldLabel, { color: colors.text }]}>Category</Text>
             <View style={styles.chipsWrap}>
               {CATEGORIES.map((cat) => {
                 const isSelected = category === cat.id;
@@ -334,7 +334,7 @@ export default function EditReportScreen() {
           {/* Region / Mo3tamdiya Selector */}
           <View style={styles.formGroup}>
             <Text style={[styles.fieldLabel, { color: colors.text }]}>
-              Délégation Municipale (Mo3tamdiya)
+              Municipal District (Mo3tamdiya)
             </Text>
             <TouchableOpacity
               activeOpacity={0.8}
@@ -356,7 +356,7 @@ export default function EditReportScreen() {
 
           {/* Priority */}
           <View style={styles.formGroup}>
-            <Text style={[styles.fieldLabel, { color: colors.text }]}>Niveau de Priorité</Text>
+            <Text style={[styles.fieldLabel, { color: colors.text }]}>Priority</Text>
             <View style={styles.chipsWrap}>
               {PRIORITIES.map((p) => {
                 const isSelected = priority === p.id;
@@ -390,7 +390,7 @@ export default function EditReportScreen() {
 
           {/* Status Override */}
           <View style={styles.formGroup}>
-            <Text style={[styles.fieldLabel, { color: colors.text }]}>Statut du Signalement</Text>
+            <Text style={[styles.fieldLabel, { color: colors.text }]}>Status</Text>
             <View style={styles.chipsWrap}>
               {STATUSES.map((s) => {
                 const isSelected = status === s.id;
@@ -440,7 +440,7 @@ export default function EditReportScreen() {
               <>
                 <Feather name="save" size={16} color={colors.primaryTextOn} />
                 <Text style={[styles.saveBtnText, { color: colors.primaryTextOn }]}>
-                  Enregistrer les Modifications
+                  Save Changes
                 </Text>
               </>
             )}
@@ -452,12 +452,12 @@ export default function EditReportScreen() {
           <View style={styles.dangerHeaderRow}>
             <Feather name="alert-triangle" size={18} color={colors.danger} />
             <Text style={[styles.cardSectionTitle, { color: colors.danger }]}>
-              Modération & Suppression de Contenu
+              Moderate & Delete
             </Text>
           </View>
 
           <Text style={[styles.dangerDesc, { color: colors.textMuted }]}>
-            En cas de réclamation inappropriée, de spam ou de fausse alerte, vous pouvez supprimer définitivement ce rapport. Cette action purgera automatiquement les images de Firebase Storage et archivera le motif.
+            If this report is spam, inappropriate or false, you can delete it. A copy and the reason are kept in the archive.
           </Text>
 
           <TouchableOpacity
@@ -467,7 +467,7 @@ export default function EditReportScreen() {
           >
             <Feather name="trash-2" size={16} color={colors.danger} />
             <Text style={[styles.deleteBtnText, { color: colors.danger }]}>
-              Supprimer / Rejeter la Réclamation
+              Delete Report
             </Text>
           </TouchableOpacity>
         </View>
@@ -484,7 +484,7 @@ export default function EditReportScreen() {
           <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.text }]}>
-                Changer la Délégation
+                Change District
               </Text>
               <TouchableOpacity onPress={() => setShowRegionPicker(false)}>
                 <Feather name="x" size={20} color={colors.text} />
@@ -543,7 +543,7 @@ export default function EditReportScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Feather name="alert-triangle" size={20} color={colors.danger} />
                 <Text style={[styles.modalTitle, { color: colors.danger }]}>
-                  Motif de Suppression
+                  Reason for Deletion
                 </Text>
               </View>
               <TouchableOpacity onPress={() => setShowDeleteModal(false)}>
@@ -552,7 +552,7 @@ export default function EditReportScreen() {
             </View>
 
             <Text style={[styles.modalSubtitle, { color: colors.textMuted }]}>
-              Veuillez indiquer le motif officiel de suppression. Cette mention sera consignée dans le registre d'audit municipal.
+              Choose why this report is being deleted. The reason is kept in the archive.
             </Text>
 
             <View style={styles.reasonsList}>
@@ -594,13 +594,13 @@ export default function EditReportScreen() {
               })}
             </View>
 
-            {selectedReason === 'Autre motif administratif' && (
+            {selectedReason === 'Other administrative reason' && (
               <TextInput
                 style={[
                   styles.customReasonInput,
                   { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.text },
                 ]}
-                placeholder="Préciser le motif de suppression..."
+                placeholder="Describe the reason..."
                 placeholderTextColor={colors.textMuted}
                 value={customReason}
                 onChangeText={setCustomReason}
@@ -619,7 +619,7 @@ export default function EditReportScreen() {
                 color={applyKarmaPenalty ? colors.danger : colors.textMuted}
               />
               <Text style={[styles.karmaText, { color: colors.text }]}>
-                Pénaliser le score civique du citoyen (-10 points)
+                Remove 10 points from the citizen
               </Text>
             </TouchableOpacity>
 
@@ -628,7 +628,7 @@ export default function EditReportScreen() {
                 onPress={() => setShowDeleteModal(false)}
                 style={[styles.cancelBtn, { borderColor: colors.border }]}
               >
-                <Text style={{ color: colors.textMuted }}>Annuler</Text>
+                <Text style={{ color: colors.textMuted }}>Cancel</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -642,7 +642,7 @@ export default function EditReportScreen() {
                   <>
                     <Feather name="trash-2" size={14} color="#FFF" />
                     <Text style={{ color: '#FFF', fontWeight: '700' }}>
-                      Supprimer Définitivement
+                      Delete Report
                     </Text>
                   </>
                 )}

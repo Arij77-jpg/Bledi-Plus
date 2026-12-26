@@ -80,7 +80,7 @@ export const StatusTokens: Record<ReportStatus, StatusToken> = {
     icon: 'check-circle',
   },
   completed: {
-    label: 'Complété',
+    label: 'Completed',
     bg: '#D1FAE5',
     text: '#047857',
     border: 'rgba(4, 120, 87, 0.18)',

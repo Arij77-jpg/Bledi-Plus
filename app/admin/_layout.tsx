@@ -31,7 +31,7 @@ export default function AdminLayout() {
         <Stack.Screen
           name="manage-staff"
           options={{
-            title: 'Personnel Municipal',
+            title: 'Municipal Staff',
             headerBackTitle: 'Retour',
           }}
         />
@@ -39,7 +39,7 @@ export default function AdminLayout() {
           name="edit-report"
           options={{
             presentation: 'modal',
-            title: 'Édition & Modération',
+            title: 'Edit & Moderate',
             headerBackTitle: 'Retour',
           }}
         />

@@ -21,6 +21,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Modal,
+  Linking,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -108,10 +109,12 @@ export default function NewReportScreen() {
    */
   const fetchCurrentLocation = async () => {
     setIsLocating(true);
+    // Drop the previous fix so an old position is never sent with a new address
+    setLocationCoords(null);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        const msg = 'Location permission required';
+        const msg = 'Location access is off';
         setAddressOptions({ exact: msg, approx: msg });
         setIsLocating(false);
         return;
@@ -128,7 +131,10 @@ export default function NewReportScreen() {
       setLocationCoords(coords);
 
       let detectedRegion = DEFAULT_REGION;
-      const [place] = await Location.reverseGeocodeAsync(coords);
+      // The address is optional: without it, the coordinates are shown instead
+      const place = await Location.reverseGeocodeAsync(coords)
+        .then((results) => results[0])
+        .catch(() => undefined);
       if (place) {
         const exactStreet = [place.name, place.street].filter(Boolean).join(' ');
         const approxStreet = place.street || place.district || place.subregion || '';
@@ -214,6 +220,26 @@ export default function NewReportScreen() {
   const handleCategorySelect = (catKey: ReportCategory) => {
     triggerSelectionHaptic();
     setCategory(catKey);
+  };
+
+  /** A report needs its real position, so explain how to get one instead of guessing. */
+  const askForLocation = async () => {
+    triggerWarningHaptic();
+    const permission = await Location.getForegroundPermissionsAsync().catch(() => null);
+    const blocked = permission?.granted === false && !permission.canAskAgain;
+
+    Alert.alert(
+      'Location Needed',
+      blocked
+        ? 'Allow location access for Bledi+ in your phone settings, then try again.'
+        : 'We could not get your position. Turn on GPS, allow location access, then try again.',
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        blocked
+          ? { text: 'Open Settings', onPress: () => Linking.openSettings() }
+          : { text: 'Try Again', onPress: handleRefreshLocation },
+      ]
+    );
   };
 
   const handleRefreshLocation = () => {
@@ -348,8 +374,17 @@ export default function NewReportScreen() {
       return;
     }
 
+    if (isLocating) {
+      Alert.alert('Finding Your Location', 'Please wait a moment, then submit again.');
+      return;
+    }
+    if (!locationCoords) {
+      await askForLocation();
+      return;
+    }
+
     // Raw coordinates for exact Haversine 30m check; privacy rounding applied only when persisting
-    const rawCoords = locationCoords || { latitude: 33.5042, longitude: 11.1125 };
+    const rawCoords = locationCoords;
 
     if (!duplicateBypassed) {
       const hasNearby = await runNearbyDuplicateCheck(rawCoords);
@@ -492,7 +527,7 @@ export default function NewReportScreen() {
                   ? preferences.approximateLocation
                     ? t('newReport.approxLocationActive')
                     : t('newReport.exactLocationActive')
-                  : 'Default Area'}
+                  : 'No Location'}
             </Text>
           </View>
         </View>
@@ -520,7 +555,7 @@ export default function NewReportScreen() {
             >
               {isLocating
                 ? 'Acquiring precise street coordinates...'
-                : displayAddress || 'Pinpointed via GPS'}
+                : displayAddress || 'Location not found'}
             </Text>
             {displayCoords ? (
               <Text style={[styles.locationCoords, { color: colors.textMuted }, rtlText]}>
@@ -529,7 +564,7 @@ export default function NewReportScreen() {
               </Text>
             ) : (
               <Text style={[styles.locationCoords, { color: colors.textMuted }, rtlText]}>
-                Using municipal center fallback
+                {isLocating ? 'Please wait...' : 'Needed to send your report'}
               </Text>
             )}
           </View>
@@ -566,7 +601,7 @@ export default function NewReportScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.regionLabel, { color: colors.textMuted }, rtlText]}>
-              Délégation Municipale / المعتمدية
+              Municipal District / المعتمدية
             </Text>
             <Text style={[styles.regionTitle, { color: colors.text }, rtlText]}>
               {selectedRegion}{' '}
@@ -576,7 +611,7 @@ export default function NewReportScreen() {
             </Text>
           </View>
           <View style={[styles.changePill, { backgroundColor: colors.surfaceSubtle }]}>
-            <Text style={[styles.changePillText, { color: colors.primary }]}>Modifier</Text>
+            <Text style={[styles.changePillText, { color: colors.primary }]}>Change</Text>
             <Feather name="chevron-down" size={13} color={colors.primary} />
           </View>
         </TouchableOpacity>
@@ -801,10 +836,10 @@ export default function NewReportScreen() {
             <View style={styles.modalHeaderRow}>
               <View>
                 <Text style={[styles.modalSheetTitle, { color: colors.text }]}>
-                  Délégation Municipale
+                  Municipal District
                 </Text>
                 <Text style={[styles.modalSheetSubtitle, { color: colors.textMuted }]}>
-                  Sélectionnez la délégation pour router l'intervention
+                  Choose the district that will handle the report
                 </Text>
               </View>
               <TouchableOpacity

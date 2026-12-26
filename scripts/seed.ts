@@ -18,6 +18,8 @@
  * 8. rep_pending_04 (water, Hammam Sousse) -> pending_4.jpg
  *
  * Usage:
+ *   1. Fill `.env` and create your admin account (README, "Firebase setup")
+ *   2. Add SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD to `.env`
  *   npx tsx scripts/seed.ts
  *   npx tsx scripts/seed.ts --force
  */
@@ -34,6 +36,7 @@ import {
   Timestamp,
   Firestore,
 } from 'firebase/firestore';
+import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
@@ -41,13 +44,16 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const envPath = path.resolve(__dirname, '../.env');
+if (fs.existsSync(envPath)) process.loadEnvFile(envPath);
+
 const firebaseConfig = {
-  apiKey: process.env.FIREBASE_API_KEY || 'AIzaSyYOUR_FIREBASE_API_KEY',
-  authDomain: process.env.FIREBASE_AUTH_DOMAIN || 'citizen-reporting-mini-project.firebaseapp.com',
-  projectId: process.env.FIREBASE_PROJECT_ID || 'citizen-reporting-mini-project',
-  storageBucket: process.env.FIREBASE_STORAGE_BUCKET || 'citizen-reporting-mini-project.appspot.com',
-  messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID || '123456789012',
-  appId: process.env.FIREBASE_APP_ID || '1:123456789012:web:abcdef123456',
+  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || '',
+  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || '',
+  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
 };
 
 export interface CivicReportSeed {
@@ -91,9 +97,9 @@ export const TUNISIAN_REPORTS_SEED: CivicReportSeed[] = [
   // ---------------------------------------------------------------------------
   {
     id: 'rep_lamp_01',
-    title: "Poteau d'éclairage public incliné et dépôt d'emballages cartons",
+    title: "Leaning street light and dumped cardboard boxes",
     description:
-      "Un candélabre municipal penchait dangereusement vers la chaussée après un choc, avec accumulation de déchets d'emballages commerciaux au pied du mât.",
+      "A street light was leaning dangerously over the road after being hit, with shop packaging piled up at its base.",
     category: 'lighting',
     status: 'completed',
     priority: 'high',
@@ -113,15 +119,15 @@ export const TUNISIAN_REPORTS_SEED: CivicReportSeed[] = [
     upvotesCount: 16,
     upvotedBy: ['citoyen_youssef_01', 'citoyen_nour_02', 'citoyen_sami_04'],
     assignedTo: 'staff_chiheb_001',
-    assignedToName: 'Chiheb (Agent Municipal - Hammam Sousse)',
+    assignedToName: 'Chiheb (Municipal Employee - Hammam Sousse)',
     resolution: {
       resolvedAt: '2026-11-21T14:30:00.000Z',
       resolvedBy: 'staff_chiheb_001',
-      resolvedByName: 'Chiheb (Agent Municipal - Hammam Sousse)',
+      resolvedByName: 'Chiheb (Municipal Employee - Hammam Sousse)',
       afterImageUrl: 'lamp_after.jpg',
       afterImagePath: 'proofs/rep_lamp_01_after.jpg',
       notes:
-        'Candélabre redressé et scellement renforcé. Enlèvement complet des déchets et nettoyage du trottoir par les équipes de la propreté.',
+        'Street light straightened and its base reinforced. The cleaning team removed all the waste and cleaned the pavement.',
     },
     hoursAgo: 18,
   },
@@ -131,9 +137,9 @@ export const TUNISIAN_REPORTS_SEED: CivicReportSeed[] = [
   // ---------------------------------------------------------------------------
   {
     id: 'rep_pothole_01',
-    title: 'Affaissement et nids-de-poule inondés sur la voie d’accès',
+    title: 'Sunken road and flooded potholes on the access road',
     description:
-      'Multiples crevasses et flaques d’eau stagnante rendant le passage des véhicules et piétons très difficile entre les immeubles.',
+      'Many holes and puddles of standing water make it very hard for cars and pedestrians to pass between the buildings.',
     category: 'infrastructure',
     status: 'completed',
     priority: 'critical',
@@ -153,15 +159,15 @@ export const TUNISIAN_REPORTS_SEED: CivicReportSeed[] = [
     upvotesCount: 29,
     upvotedBy: ['citoyen_sami_04', 'citoyen_youssef_01', 'citoyen_nour_02', 'citoyen_mehdi_03'],
     assignedTo: 'staff_chiheb_001',
-    assignedToName: 'Chiheb (Agent Municipal - Sousse Médina)',
+    assignedToName: 'Chiheb (Municipal Employee - Sousse Médina)',
     resolution: {
       resolvedAt: '2026-11-21T16:00:00.000Z',
       resolvedBy: 'staff_chiheb_001',
-      resolvedByName: 'Chiheb (Agent Municipal - Sousse Médina)',
+      resolvedByName: 'Chiheb (Municipal Employee - Sousse Médina)',
       afterImageUrl: 'pothole_after.jpg',
       afterImagePath: 'proofs/rep_pothole_01_after.jpg',
       notes:
-        'Décapage du sol dégradé, pose de sous-couche compactée et nouvel enrobé bitumineux étalé sur l’ensemble de la chaussée.',
+        'Damaged surface removed, compacted base laid and new asphalt spread over the whole road.',
     },
     hoursAgo: 26,
   },
@@ -171,9 +177,9 @@ export const TUNISIAN_REPORTS_SEED: CivicReportSeed[] = [
   // ---------------------------------------------------------------------------
   {
     id: 'rep_alley_01',
-    title: 'Ruelle en terre battue défoncée et boueuse rendant l’accès impossible',
+    title: 'Broken, muddy dirt alley that is impossible to use',
     description:
-      'Passage historique non goudronné se transformant en bourbier glissant à chaque intempérie pour les habitants du quartier.',
+      'This old unpaved alley turns into slippery mud for local residents every time it rains.',
     category: 'infrastructure',
     status: 'completed',
     priority: 'high',
@@ -193,15 +199,15 @@ export const TUNISIAN_REPORTS_SEED: CivicReportSeed[] = [
     upvotesCount: 22,
     upvotedBy: ['citoyen_amira_07', 'citoyen_nour_02'],
     assignedTo: 'staff_tarak_002',
-    assignedToName: 'Tarak (Service Voirie - Tunis)',
+    assignedToName: 'Tarak (Roads Department - Tunis)',
     resolution: {
       resolvedAt: '2026-11-21T10:15:00.000Z',
       resolvedBy: 'staff_tarak_002',
-      resolvedByName: 'Tarak (Service Voirie - Tunis)',
+      resolvedByName: 'Tarak (Roads Department - Tunis)',
       afterImageUrl: 'alley_after.jpg',
       afterImagePath: 'proofs/rep_alley_01_after.jpg',
       notes:
-        'Travaux d’assainissement souterrain achevés suivis du goudronnage intégral de la ruelle avec revêtement antidérapant.',
+        'Underground drainage work finished, then the whole alley was paved with a non-slip surface.',
     },
     hoursAgo: 32,
   },
@@ -211,9 +217,9 @@ export const TUNISIAN_REPORTS_SEED: CivicReportSeed[] = [
   // ---------------------------------------------------------------------------
   {
     id: 'rep_grass_trash_01',
-    title: 'Dépotoir sauvage de plastique et bouteilles dans l’espace vert',
+    title: 'Plastic and bottles dumped in the green space',
     description:
-      'Amas d’immondices dissimulés dans les herbes hautes près du parc municipal créant une pollution visuelle et environnementale.',
+      'Piles of rubbish hidden in the tall grass near the municipal park are polluting the area.',
     category: 'sanitation',
     status: 'completed',
     priority: 'medium',
@@ -233,15 +239,15 @@ export const TUNISIAN_REPORTS_SEED: CivicReportSeed[] = [
     upvotesCount: 15,
     upvotedBy: ['citoyen_fatma_08', 'citoyen_sami_04'],
     assignedTo: 'staff_anis_003',
-    assignedToName: 'Anis (Direction de l’Environnement - La Marsa)',
+    assignedToName: 'Anis (Environment Department - La Marsa)',
     resolution: {
       resolvedAt: '2026-11-21T18:45:00.000Z',
       resolvedBy: 'staff_anis_003',
-      resolvedByName: 'Anis (Direction de l’Environnement - La Marsa)',
+      resolvedByName: 'Anis (Environment Department - La Marsa)',
       afterImageUrl: 'grass_trash_after.jpg',
       afterImagePath: 'proofs/rep_grass_trash_01_after.jpg',
       notes:
-        'Opération de ratissage écologique : collecte de tous les déchets plastiques et verre, et fauchage propre de la parcelle.',
+        'Clean-up done: all plastic and glass waste collected, and the grass cut.',
     },
     hoursAgo: 12,
   },
@@ -251,9 +257,9 @@ export const TUNISIAN_REPORTS_SEED: CivicReportSeed[] = [
   // ---------------------------------------------------------------------------
   {
     id: 'rep_pending_01',
-    title: 'Fissuration majeure et effondrement de chaussée sur la route de ceinture',
+    title: 'Major cracks and road collapse on the ring road',
     description:
-      'L’asphalte s’est fracturé sur plusieurs mètres avec des déformations profondes risquant de causer des accidents de motos et des crevaisons aux heures de pointe.',
+      'The asphalt has cracked over several metres. The deep damage could cause motorbike accidents and flat tyres at rush hour.',
     category: 'infrastructure',
     status: 'pending',
     priority: 'critical',
@@ -283,9 +289,9 @@ export const TUNISIAN_REPORTS_SEED: CivicReportSeed[] = [
   // ---------------------------------------------------------------------------
   {
     id: 'rep_pending_02',
-    title: 'Débordement de benne municipale et accumulation de cartons sauvages',
+    title: 'Overflowing municipal bin and dumped cardboard',
     description:
-      'La benne d’ordures ménagères est saturée depuis 48 heures. Les sacs poubelles et emballages s’étalent sur la chaussée, dégageant des odeurs nauséabondes.',
+      'The household waste bin has been full for 48 hours. Rubbish bags and packaging are spreading over the road and smell very bad.',
     category: 'sanitation',
     status: 'pending',
     priority: 'high',
@@ -315,9 +321,9 @@ export const TUNISIAN_REPORTS_SEED: CivicReportSeed[] = [
   // ---------------------------------------------------------------------------
   {
     id: 'rep_pending_03',
-    title: 'Effondrement béant d’un regard d’égout comblé de gravats',
+    title: 'Collapsed sewer manhole filled with rubble',
     description:
-      'Un affaissement critique du trottoir a créé un trou profond de plus de 50 cm. Des riverains y ont déposé un carton pour alerter les automobilistes.',
+      'The pavement has collapsed and left a hole more than 50 cm deep. Residents put a cardboard box in it to warn drivers.',
     category: 'infrastructure',
     status: 'pending',
     priority: 'critical',
@@ -347,9 +353,9 @@ export const TUNISIAN_REPORTS_SEED: CivicReportSeed[] = [
   // ---------------------------------------------------------------------------
   {
     id: 'rep_pending_04',
-    title: 'Inondation et stagnation d’eaux pluviales dans une ruelle résidentielle',
+    title: 'Flooding and standing rainwater in a residential alley',
     description:
-      'Suite aux pluies récentes, les eaux pluviales sont bloquées sans écoulement devant les entrées des maisons, formant une marre boueuse insalubre.',
+      'After the recent rain, water cannot drain away and has formed a dirty, muddy pool in front of the houses.',
     category: 'water',
     status: 'pending',
     priority: 'medium',
@@ -436,14 +442,9 @@ async function main() {
   // Always keep offline evaluation store populated with the rich Tunisian seed
   syncLocalReportsService(TUNISIAN_REPORTS_SEED);
 
-  const isConfigured =
-    Boolean(firebaseConfig.apiKey) &&
-    !firebaseConfig.apiKey.includes('YOUR_FIREBASE_API_KEY') &&
-    !firebaseConfig.projectId.includes('mini-project');
+  const isConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 
-  const hasEmulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
-
-  if (!isConfigured && !hasEmulator) {
+  if (!isConfigured) {
     console.log('ℹ️ Mode : Démonstration Locale / Aperçu Hors-Ligne (Clés Firebase par défaut).');
     console.log('✅ Les 8 réclamations avec photos locales sont injectées avec succès dans l’application !');
     console.log('   - 4 réclamations complétées avec comparaison Avant/Après.');
@@ -453,9 +454,18 @@ async function main() {
     process.exit(0);
   }
 
-  // Initialize Firebase Client App for Live or Emulator mode
+  // Initialize Firebase Client App 
   const app: FirebaseApp = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
   const db: Firestore = getFirestore(app);
+
+  // firestore.rules only accept imported data from a super-admin (assignedRegion "ALL")
+  const email = process.env.SEED_ADMIN_EMAIL;
+  const password = process.env.SEED_ADMIN_PASSWORD;
+  if (!email || !password) {
+    console.error('❌ Ajoutez SEED_ADMIN_EMAIL et SEED_ADMIN_PASSWORD dans .env');
+    process.exit(1);
+  }
+  await signInWithEmailAndPassword(getAuth(app), email, password);
 
   let existingDocsCount = 0;
   try {
@@ -482,6 +492,7 @@ async function main() {
 
   console.log(`🚀 Insertion de ${TUNISIAN_REPORTS_SEED.length} réclamations dans la collection Firestore 'reports'...\n`);
 
+  let failures = 0;
   for (const report of TUNISIAN_REPORTS_SEED) {
     const { hoursAgo, ...docData } = report;
     const createdTimestamp = Timestamp.fromMillis(Date.now() - 3600000 * hoursAgo);
@@ -513,8 +524,14 @@ async function main() {
 
       console.log(`  ✓ Inséré [${report.status.toUpperCase()}] ${report.id} (${report.region})`);
     } catch (insertErr: any) {
+      failures += 1;
       console.warn(`  ⚠️ Échec écriture pour ${report.id} : ${insertErr?.message || insertErr}`);
     }
+  }
+
+  if (failures > 0) {
+    console.error(`\n❌ ${failures} réclamation(s) non insérée(s).`);
+    process.exit(1);
   }
 
   console.log('\n🎉 Base de données Firestore peuplée avec succès avec les réclamations tunisiennes !\n');
@@ -537,7 +554,7 @@ function printSummaryTable(seeds: CivicReportSeed[]) {
   console.log('-------------------------------------------------------------------------------------------------------------------\n');
 }
 
-main().catch((err) => {
+main().then(() => process.exit(0)).catch((err) => {
   console.error('Fatal seeder error:', err);
   process.exit(1);
 });

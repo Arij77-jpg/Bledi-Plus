@@ -65,10 +65,10 @@ export default function EmployeeDispatchQueueScreen() {
           <Feather name="slash" size={36} color={colors.danger} />
         </View>
         <Text style={[styles.suspendedTitle, { color: colors.text }]}>
-          Compte Municipal Suspendu
+          Municipal Account Suspended
         </Text>
         <Text style={[styles.suspendedDesc, { color: colors.textMuted }]}>
-          Votre accès aux opérations de terrain a été suspendu par l'administration municipale. Vos droits d'intervention et de clôture de réclamations sont révoqués.
+          An administrator has suspended your access. You can no longer take charge of reports or complete them.
         </Text>
         <TouchableOpacity
           activeOpacity={0.85}
@@ -76,7 +76,7 @@ export default function EmployeeDispatchQueueScreen() {
           style={[styles.suspendedLogoutBtn, { backgroundColor: colors.danger }]}
         >
           <Feather name="log-out" size={15} color="#FFF" />
-          <Text style={{ color: '#FFF', fontWeight: '700' }}>Se Déconnecter</Text>
+          <Text style={{ color: '#FFF', fontWeight: '700' }}>Sign Out</Text>
         </TouchableOpacity>
       </View>
     );
@@ -97,7 +97,7 @@ export default function EmployeeDispatchQueueScreen() {
       },
       (err) => {
         setLoading(false);
-        Alert.alert('Notice d\'accès', getSafeErrorMessage(err));
+        Alert.alert('Access Notice', getSafeErrorMessage(err));
       }
     );
 
@@ -112,7 +112,7 @@ export default function EmployeeDispatchQueueScreen() {
     // 3. Foreground in-app notification alert banner
     const receivedSubscription = Notifications.addNotificationReceivedListener((notification) => {
       const data = notification.request.content.data;
-      const notifTitle = notification.request.content.title || '🚨 Nouveau Signalement dans votre région !';
+      const notifTitle = notification.request.content.title || '🚨 New report in your district';
       const notifBody = notification.request.content.body || '';
       if (data?.type === 'NEW_REPORT') {
         triggerLightHaptic();
@@ -120,9 +120,9 @@ export default function EmployeeDispatchQueueScreen() {
           notifTitle,
           notifBody,
           [
-            { text: 'Plus tard', style: 'cancel' },
+            { text: 'Later', style: 'cancel' },
             {
-              text: 'Prendre en charge',
+              text: 'Take Charge',
               onPress: () => {
                 if (data.reportId) router.push(`/report/${data.reportId}`);
               },
@@ -151,8 +151,8 @@ export default function EmployeeDispatchQueueScreen() {
     if (!hasRegionalAuthority(effectiveRegion, report.region)) {
       triggerWarningHaptic();
       Alert.alert(
-        'Secteur non assigné',
-        `Cette tâche relève de la délégation de ${report.region}. Votre unité est assignée à ${effectiveRegion}.`
+        'Not Your District',
+        `This report belongs to the district of ${report.region}. You are assigned to ${effectiveRegion}.`
       );
       return;
     }
@@ -163,15 +163,15 @@ export default function EmployeeDispatchQueueScreen() {
       await markReportInProgress(
         report.id,
         user?.uid,
-        userProfile?.displayName || 'Agent Municipal'
+        userProfile?.displayName || 'Municipal Employee'
       );
       triggerSuccessHaptic();
       Alert.alert(
-        'Prise en charge confirmée',
-        'Vous avez pris en charge ce signalement. Statut mis à jour : En cours.'
+        'Report Assigned to You',
+        'You have taken charge of this report. Its status is now In Progress.'
       );
     } catch (err) {
-      Alert.alert('Action refusée', getSafeErrorMessage(err));
+      Alert.alert('Action Denied', getSafeErrorMessage(err));
     } finally {
       setBusyId(null);
     }
@@ -199,13 +199,13 @@ export default function EmployeeDispatchQueueScreen() {
         <View style={{ flex: 1, marginRight: Spacing.sm }}>
           <View style={styles.roleBadgeRow}>
             <Text style={[styles.bannerEyebrow, { color: colors.accent }]}>
-              AGENT DE TERRAIN : {(userProfile?.displayName || 'CHIHEB').toUpperCase()}
+              FIELD EMPLOYEE: {(userProfile?.displayName || 'Bledi+').toUpperCase()}
             </Text>
           </View>
           <Text style={[styles.bannerTitle, { color: colors.text }]}>
             {effectiveRegion === 'ALL'
-              ? 'File d\'Intervention Globale'
-              : `Secteur : ${effectiveRegion}`}
+              ? 'All Districts'
+              : `District: ${effectiveRegion}`}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
             <TouchableOpacity
@@ -215,7 +215,7 @@ export default function EmployeeDispatchQueueScreen() {
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Ionicons name="notifications-outline" size={13} color={colors.text} />
-                <Text style={[styles.navActionText, { color: colors.text }]}>Alertes</Text>
+                <Text style={[styles.navActionText, { color: colors.text }]}>Alerts</Text>
                 {unreadNotifCount > 0 && (
                   <View style={[styles.miniBadge, { backgroundColor: colors.danger }]}>
                     <Text style={styles.miniBadgeText}>
@@ -232,7 +232,7 @@ export default function EmployeeDispatchQueueScreen() {
               style={[styles.navActionBtn, { backgroundColor: colors.surfaceSubtle }]}
             >
               <Feather name="eye" size={12} color={colors.primary} />
-              <Text style={[styles.navActionText, { color: colors.primary }]}>Fil Citoyen</Text>
+              <Text style={[styles.navActionText, { color: colors.primary }]}>Citizen Feed</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -241,18 +241,18 @@ export default function EmployeeDispatchQueueScreen() {
               style={[styles.navActionBtn, { backgroundColor: colors.dangerSoft }]}
             >
               <Feather name="log-out" size={12} color={colors.danger} />
-              <Text style={[styles.navActionText, { color: colors.danger }]}>Sortir</Text>
+              <Text style={[styles.navActionText, { color: colors.danger }]}>Sign Out</Text>
             </TouchableOpacity>
           </View>
         </View>
         <View style={styles.countersRow}>
           <View style={[styles.counterChip, { backgroundColor: colors.warningSoft }]}>
             <Text style={[styles.counterNum, { color: colors.warning }]}>{pendingCount}</Text>
-            <Text style={[styles.counterLabel, { color: colors.warning }]}>À traiter</Text>
+            <Text style={[styles.counterLabel, { color: colors.warning }]}>To Do</Text>
           </View>
           <View style={[styles.counterChip, { backgroundColor: colors.accentSoft }]}>
             <Text style={[styles.counterNum, { color: colors.accent }]}>{activeCount}</Text>
-            <Text style={[styles.counterLabel, { color: colors.accent }]}>En cours</Text>
+            <Text style={[styles.counterLabel, { color: colors.accent }]}>In Progress</Text>
           </View>
         </View>
       </View>
@@ -260,9 +260,9 @@ export default function EmployeeDispatchQueueScreen() {
       {reports.length === 0 ? (
         <View style={styles.center}>
           <Ionicons name="checkmark-done-circle-outline" size={56} color={colors.emerald} />
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>Aucun incident en attente</Text>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>No Reports</Text>
           <Text style={[styles.emptySubtitle, { color: colors.textMuted }]}>
-            Aucune réclamation non résolue dans la délégation de {effectiveRegion}.
+            {effectiveRegion === 'ALL' ? 'There are no reports yet.' : `There are no reports in ${effectiveRegion}.`}
           </Text>
         </View>
       ) : (
@@ -314,7 +314,7 @@ export default function EmployeeDispatchQueueScreen() {
                       ) : (
                         <>
                           <Feather name="play-circle" size={14} color={colors.white} />
-                          <Text style={styles.btnText}>Mettre En Cours (In Progress)</Text>
+                          <Text style={styles.btnText}>Take Charge</Text>
                         </>
                       )}
                     </TouchableOpacity>
@@ -328,8 +328,8 @@ export default function EmployeeDispatchQueueScreen() {
                         if (!hasRegionalAuthority(effectiveRegion, item.region)) {
                           triggerWarningHaptic();
                           Alert.alert(
-                            'Secteur non assigné',
-                            `Cette intervention relève de la délégation de ${item.region}.`
+                            'Not Your District',
+                            `This report belongs to the district of ${item.region}.`
                           );
                           return;
                         }
@@ -345,7 +345,7 @@ export default function EmployeeDispatchQueueScreen() {
                       }}
                     >
                       <Ionicons name="camera" size={15} color={colors.white} />
-                      <Text style={styles.btnText}>Marquer comme Complété (Upload After)</Text>
+                      <Text style={styles.btnText}>Complete with Photo</Text>
                     </TouchableOpacity>
                   )}
                 </View>

@@ -114,7 +114,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
               <View>
                 <Text style={[styles.headerTitle, { color: colors.text }]}>Notifications</Text>
                 <Text style={[styles.headerSubtitle, { color: colors.textMuted }]}>
-                  {unreadCount > 0 ? `${unreadCount} non lue(s)` : 'Toutes vos alertes sont à jour'}
+                  {unreadCount > 0 ? `${unreadCount} unread` : 'You are all caught up'}
                 </Text>
               </View>
             </View>
@@ -126,7 +126,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                   onPress={handleMarkAllRead}
                   style={[styles.readAllBtn, { backgroundColor: colors.surfaceSubtle }]}
                 >
-                  <Text style={[styles.readAllText, { color: colors.primary }]}>Tout lire</Text>
+                  <Text style={[styles.readAllText, { color: colors.primary }]}>Mark all read</Text>
                 </TouchableOpacity>
               )}
               <TouchableOpacity
@@ -147,9 +147,9 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
           ) : notifications.length === 0 ? (
             <View style={styles.center}>
               <Ionicons name="notifications-off-outline" size={48} color={colors.textMuted} />
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>Aucune notification</Text>
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>No Notifications</Text>
               <Text style={[styles.emptyDesc, { color: colors.textMuted }]}>
-                Vous serez alerté dès qu'un citoyen signalera un incident dans votre délégation.
+                You will be alerted when a citizen reports a problem in your district.
               </Text>
             </View>
           ) : (

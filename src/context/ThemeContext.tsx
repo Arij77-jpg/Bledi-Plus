@@ -170,7 +170,7 @@ const LIGHT_STATUS_TOKENS: Record<ReportStatus, StatusToken> = {
     icon: 'check-circle',
   },
   completed: {
-    label: 'Complété',
+    label: 'Completed',
     bg: '#D1FAE5',
     text: '#047857',
     border: 'rgba(4, 120, 87, 0.18)',
@@ -209,7 +209,7 @@ const DARK_STATUS_TOKENS: Record<ReportStatus, StatusToken> = {
     icon: 'check-circle',
   },
   completed: {
-    label: 'Complété',
+    label: 'Completed',
     bg: 'rgba(16, 185, 129, 0.16)',
     text: '#34D399',
     border: 'rgba(52, 211, 153, 0.28)',

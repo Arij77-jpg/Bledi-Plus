@@ -9,6 +9,7 @@ import { View, ActivityIndicator, Text, StyleSheet, Image } from 'react-native';
 import { Redirect } from 'expo-router';
 import { useAuth } from '../src/context/AuthContext';
 import { useTheme } from '../src/context/ThemeContext';
+import { homeRouteFor } from '../src/utils/homeRoute';
 
 export default function IndexScreen() {
   const { user, role, loading } = useAuth();
@@ -39,16 +40,8 @@ export default function IndexScreen() {
     return <Redirect href="/(auth)/login" />;
   }
 
-  // Role-based routing: send staff directly to their workspace
-  if (role === 'admin') {
-    return <Redirect href="/admin" />;
-  }
-  if (role === 'employee') {
-    return <Redirect href="/employee" />;
-  }
-
-  // Citizens navigate to Main Tabs
-  return <Redirect href="/(tabs)" />;
+  // Role-based routing: staff go to their workspace, citizens to the feed
+  return <Redirect href={homeRouteFor(role)} />;
 }
 
 const styles = StyleSheet.create({

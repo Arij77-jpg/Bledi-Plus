@@ -6,23 +6,25 @@ service firebase.storage {
     // =========================================================================
     // ZERO-TRUST STORAGE HELPERS
     // Enforces authentication, max 5MB file size, strict JPEG/PNG MIME types,
-    // and Custom Claim authorization on staff resolution proof directories.
+    // and role-based authorization on staff resolution proof directories.
     // =========================================================================
 
     function isSignedIn() {
       return request.auth != null;
     }
 
-    function hasRoleClaim() {
-      return isSignedIn() && ('role' in request.auth.token);
+    // Roles come from the Firestore profile, as in firestore.rules
+    function activeRole() {
+      let profile = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+      return profile.get('isActive', true) == true ? profile.role : 'civil';
     }
 
     function isAdmin() {
-      return hasRoleClaim() && request.auth.token.role == 'admin';
+      return isSignedIn() && activeRole() == 'admin';
     }
 
     function isStaff() {
-      return hasRoleClaim() && request.auth.token.role in ['admin', 'employee'];
+      return isSignedIn() && activeRole() in ['admin', 'employee'];
     }
 
     function isValidImageUpload() {
