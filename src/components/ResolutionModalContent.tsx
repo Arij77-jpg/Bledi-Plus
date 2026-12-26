@@ -128,12 +128,12 @@ export const ResolutionModalContent: React.FC = () => {
 
       triggerSuccessHaptic();
       Alert.alert(
-        'Rapport Complété avec Succès',
-        'La photo de fin de travaux a été enregistrée avec succès dans le stockage sécurisé.',
-        [{ text: 'Terminer', onPress: () => router.back() }]
+        'Report Completed',
+        'The photo taken after the work has been saved.',
+        [{ text: 'Done', onPress: () => router.back() }]
       );
     } catch (error) {
-      Alert.alert('Validation Refusée', getSafeErrorMessage(error));
+      Alert.alert('Could Not Complete Report', getSafeErrorMessage(error));
     } finally {
       setIsSubmitting(false);
     }
@@ -249,7 +249,7 @@ export const ResolutionModalContent: React.FC = () => {
           ) : (
             <View style={styles.resolveBtnContent}>
               <Ionicons name="checkmark-done-circle" size={20} color={colors.white} />
-              <Text style={styles.resolveBtnText}>Marquer comme Complété</Text>
+              <Text style={styles.resolveBtnText}>Mark as Completed</Text>
             </View>
           )}
         </TouchableOpacity>

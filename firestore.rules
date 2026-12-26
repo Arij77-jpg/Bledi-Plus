@@ -4,46 +4,62 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // =========================================================================
-    // ZERO-TRUST AUTHENTICATION & CUSTOM CLAIMS HELPERS
-    // Roles are NEVER trusted from Firestore documents; authorization strictly
-    // evaluates cryptographically signed Firebase Auth Custom Claims.
+    // AUTHENTICATION & ROLE HELPERS
+    // The role lives in /users/{uid}. Citizens can only create their own profile
+    // with role 'civil' and can never change role, assignedRegion or isActive.
+    // Only an admin (or the Firebase Console) can.
     // =========================================================================
 
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    function hasClaimRole() {
-      return isAuthenticated() && ('role' in request.auth.token);
+    function profilePath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
     }
 
-    function getClaimRole() {
-      return hasClaimRole() ? request.auth.token.role : 'citizen';
+    function hasProfile() {
+      return isAuthenticated() && exists(profilePath());
+    }
+
+    function profile() {
+      return get(profilePath()).data;
+    }
+
+    function hasActiveRole(role) {
+      return hasProfile() && profile().role == role && profile().get('isActive', true) == true;
+    }
+
+    // Same value as `role` in AuthContext.tsx
+    function currentRole() {
+      return hasProfile() && profile().get('isActive', true) == true ? profile().role : 'civil';
     }
 
     function isAdmin() {
-      return hasClaimRole() && request.auth.token.role == 'admin';
+      return hasActiveRole('admin');
     }
 
     function isEmployee() {
-      return hasClaimRole() && request.auth.token.role == 'employee';
-    }
-
-    function isStaffActive() {
-      return !('isActive' in request.auth.token) || request.auth.token.isActive == true;
+      return hasActiveRole('employee');
     }
 
     function isSuperAdmin() {
-      return isAdmin() && (
-        ('isSuperAdmin' in request.auth.token && request.auth.token.isSuperAdmin == true)
-        || ('assignedRegion' in request.auth.token && request.auth.token.assignedRegion == 'ALL')
-      );
+      return isAdmin() && profile().get('assignedRegion', '') == 'ALL';
     }
 
+    // Callers check isAdmin() or isEmployee() first
     function hasRegionalAuthority(targetRegion) {
-      return isSuperAdmin()
-        || (hasClaimRole() && ('assignedRegion' in request.auth.token) && request.auth.token.assignedRegion == targetRegion)
-        || (hasClaimRole() && ('assignedRegion' in request.auth.token) && request.auth.token.assignedRegion == 'ALL');
+      return profile().get('assignedRegion', '') in ['ALL', targetRegion];
+    }
+
+    // Firebase Storage URL, or a resized photo saved inline (free plan).
+    // Keep the size limit equal to MAX_PHOTO_CHARS in src/services/photoEncoder.ts
+    function isValidPhoto(photo) {
+      return photo is string
+        && photo.size() > 10
+        && photo.size() <= 300000
+        && (photo[0:8] == 'https://'
+          || (photo.size() > 23 && photo[0:23] == 'data:image/jpeg;base64,'));
     }
 
     function isOwner(userId) {
@@ -99,10 +115,7 @@ service cloud.firestore {
         && (
           !('photoURL' in request.resource.data.diff(resource.data).affectedKeys())
           || request.resource.data.photoURL == null
-          || (
-            request.resource.data.photoURL is string
-            && request.resource.data.photoURL.matches('^https?://.*')
-          )
+          || isValidPhoto(request.resource.data.photoURL)
         );
     }
 
@@ -154,9 +167,7 @@ service cloud.firestore {
         && request.resource.data.description is string
         && request.resource.data.description.size() >= 5
         && request.resource.data.description.size() <= 2000
-        && request.resource.data.imageUrl is string
-        && request.resource.data.imageUrl.size() > 10
-        && request.resource.data.imageUrl.matches('^https?://.*')
+        && isValidPhoto(request.resource.data.imageUrl)
         && isValidCoordinates(request.resource.data.location);
     }
 
@@ -191,9 +202,7 @@ service cloud.firestore {
 
     function hasValidResolutionProof() {
       return ('photoAfterUrl' in request.resource.data)
-        && request.resource.data.photoAfterUrl is string
-        && request.resource.data.photoAfterUrl.size() > 10
-        && request.resource.data.photoAfterUrl.matches('^https?://.*')
+        && isValidPhoto(request.resource.data.photoAfterUrl)
         && (
           !('resolution' in request.resource.data)
           || request.resource.data.resolution == null
@@ -207,7 +216,6 @@ service cloud.firestore {
 
     function isValidEmployeeUpdate() {
       return isEmployee()
-        && isStaffActive()
         && hasRegionalAuthority(resource.data.region)
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly([
@@ -247,13 +255,16 @@ service cloud.firestore {
             || (request.resource.data.title is string && request.resource.data.title.size() >= 3 && request.resource.data.title.size() <= 120))
         && (!('description' in request.resource.data)
             || (request.resource.data.description is string && request.resource.data.description.size() >= 5 && request.resource.data.description.size() <= 2000))
-        && (!(request.resource.data.status in ['completed', 'resolved']) || hasValidResolutionProof());
+        // Proof is needed to close a report, not to edit one that is already closed
+        && (!(request.resource.data.status in ['completed', 'resolved'])
+            || request.resource.data.status == resource.data.status
+            || hasValidResolutionProof());
     }
 
     // =========================================================================
     // USERS COLLECTION (/users/{userId})
     // NOTE: Gamification counters ('points', 'reportsCount', 'resolvedCount', 'badge')
-    // and verified 'role' mirror are server-authoritative via Cloud Functions / Admin SDK.
+    // and 'role' can only be changed by an admin or the Admin SDK.
     // =========================================================================
     match /users/{userId} {
       // PII Protection: citizens can read only their own profile; Admins can inspect all users
@@ -296,7 +307,8 @@ service cloud.firestore {
       allow read: if isAuthenticated();
 
       // Citizens create reports strictly defaulted to status='pending' with valid coordinates
-      allow create: if isAuthenticated() && isValidNewReport();
+      // (super-admins may also import data, see scripts/seed.ts)
+      allow create: if isAuthenticated() && (isValidNewReport() || isSuperAdmin());
 
       // Differential Role-Based Update Pipeline:
       // 1. Any authenticated user can toggle ONLY their own upvote (+1/-1)
@@ -324,7 +336,7 @@ service cloud.firestore {
           ])
           && request.resource.data.reportId == reportId
           && request.resource.data.userId == request.auth.uid
-          && (!('userRole' in request.resource.data) || request.resource.data.userRole == getClaimRole())
+          && (!('userRole' in request.resource.data) || request.resource.data.userRole == currentRole())
           && request.resource.data.text is string
           && request.resource.data.text.size() >= 1
           && request.resource.data.text.size() <= 1000;

@@ -604,7 +604,7 @@ export default function SettingsScreen() {
             triggerLightHaptic();
             Alert.alert(
               t('settings.about.supportTitle'),
-              'Assistance Bledi+ : contact@blediplus.tn\nUrgences Municipales : 198 / 197'
+              'Bledi+ support: contact@blediplus.tn\nEmergency numbers: 198 / 197'
             );
           }}
         >

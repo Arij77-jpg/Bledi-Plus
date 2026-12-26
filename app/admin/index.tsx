@@ -19,6 +19,7 @@ import {
   Alert,
   ActivityIndicator,
   ScrollView,
+  Modal,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Feather, Ionicons } from '@expo/vector-icons';
@@ -34,8 +35,9 @@ import {
   scheduleLocalIncidentAlert,
   subscribeToUnreadCount,
 } from '../../src/services/notificationService';
+import { subscribeToStaffMembers } from '../../src/services/adminProvisioning';
 import { NotificationsModal } from '../../src/components/NotificationsModal';
-import { CivicReport, ReportPriority } from '../../src/types/report';
+import { CivicReport, ReportPriority, StaffMember } from '../../src/types/report';
 import {
   Radius,
   Spacing,
@@ -74,6 +76,11 @@ export default function AdminConsoleScreen() {
   const [unreadNotifCount, setUnreadNotifCount] = useState<number>(0);
   const [showNotifModal, setShowNotifModal] = useState<boolean>(false);
 
+  // Employee assignment
+  const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [assignTarget, setAssignTarget] = useState<CivicReport | null>(null);
+  const [assigningUid, setAssigningUid] = useState<string | null>(null);
+
   // Track initial report IDs to alert ONLY on newly created incoming reports
   const initialLoadCompletedRef = useRef(false);
   const knownReportIdsRef = useRef<Set<string>>(new Set());
@@ -87,6 +94,14 @@ export default function AdminConsoleScreen() {
     return () => unsub();
   }, [user?.uid]);
 
+  // Load the real employees an admin can assign to a report
+  useEffect(() => {
+    const unsub = subscribeToStaffMembers(setStaff, (err) => {
+      Alert.alert('Could Not Load Employees', getSafeErrorMessage(err));
+    });
+    return () => unsub();
+  }, []);
+
   // Keep filter synced if assignedRegion changes in context
   useEffect(() => {
     if (!isSuperAdmin && assignedRegion) {
@@ -97,9 +112,9 @@ export default function AdminConsoleScreen() {
   // Register for push notifications on mount
   useEffect(() => {
     if (user?.uid) {
-      registerForPushNotificationsAsync(user.uid, assignedRegion);
+      registerForPushNotificationsAsync(user.uid);
     }
-  }, [user?.uid, assignedRegion]);
+  }, [user?.uid]);
 
   // Subscribe to real-time reports matching regional scope
   useEffect(() => {
@@ -131,7 +146,7 @@ export default function AdminConsoleScreen() {
       },
       (err) => {
         setLoading(false);
-        Alert.alert('Erreur d\'accès', getSafeErrorMessage(err));
+        Alert.alert('Access Error', getSafeErrorMessage(err));
       }
     );
 
@@ -144,8 +159,8 @@ export default function AdminConsoleScreen() {
     if (!hasRegionalAuthority(effectiveAdminRegion, report.region)) {
       triggerWarningHaptic();
       Alert.alert(
-        'Action Non Autorisée',
-        `Cette réclamation relève de la délégation de ${report.region}. Votre autorité administrative est limitée à ${effectiveAdminRegion}.`
+        'Action Not Allowed',
+        `This report belongs to the district of ${report.region}. You can only manage ${effectiveAdminRegion}.`
       );
       return;
     }
@@ -157,31 +172,48 @@ export default function AdminConsoleScreen() {
       await updateReportTriage({ reportId: report.id, priority: nextPriority });
       triggerSuccessHaptic();
     } catch (err) {
-      Alert.alert('Modification refusée', getSafeErrorMessage(err));
+      Alert.alert('Update Denied', getSafeErrorMessage(err));
     }
   };
 
-  const handleAssignFieldCrew = async (report: CivicReport) => {
+  const handleOpenAssign = (report: CivicReport) => {
     if (!hasRegionalAuthority(effectiveAdminRegion, report.region)) {
       triggerWarningHaptic();
       Alert.alert(
-        'Action Non Autorisée',
-        `Cette réclamation relève de la délégation de ${report.region}.`
+        'Action Not Allowed',
+        `This report belongs to the district of ${report.region}.`
       );
       return;
     }
 
     triggerLightHaptic();
+    setAssignTarget(report);
+  };
+
+  // Only active employees who work in the district of the report
+  const assignableStaff = useMemo(
+    () =>
+      assignTarget
+        ? staff.filter((s) => s.isActive && hasRegionalAuthority(s.assignedRegion, assignTarget.region))
+        : [],
+    [staff, assignTarget]
+  );
+
+  const handleAssignEmployee = async (employee: StaffMember) => {
+    if (!assignTarget) return;
+    setAssigningUid(employee.uid);
     try {
       await updateReportTriage({
-        reportId: report.id,
-        assignedTo: 'demo_employee_uid',
-        assignedToName: `Chiheb (Agent Municipal - ${report.region})`,
+        reportId: assignTarget.id,
+        assignedTo: employee.uid,
+        assignedToName: employee.displayName,
       });
       triggerSuccessHaptic();
-      Alert.alert('Équipe assignée', `Assignée à Chiheb (Agent Municipal - ${report.region}).`);
+      setAssignTarget(null);
     } catch (err) {
-      Alert.alert('Assignation refusée', getSafeErrorMessage(err));
+      Alert.alert('Assignment Denied', getSafeErrorMessage(err));
+    } finally {
+      setAssigningUid(null);
     }
   };
 
@@ -189,20 +221,20 @@ export default function AdminConsoleScreen() {
     if (!hasRegionalAuthority(effectiveAdminRegion, report.region)) {
       triggerWarningHaptic();
       Alert.alert(
-        'Suppression Non Autorisée',
-        `Vous ne disposez pas des privilèges d'administration sur le secteur de ${report.region}.`
+        'Deletion Not Allowed',
+        `You are not an administrator of the district of ${report.region}.`
       );
       return;
     }
 
     triggerWarningHaptic();
     Alert.alert(
-      'Modération & Suppression',
-      `Ouvrir l'écran de modération pour consigner le motif de suppression et purger les images de Storage ?`,
+      'Moderate & Delete',
+      'Open the moderation screen to give a reason and delete this report?',
       [
-        { text: 'Annuler', style: 'cancel' },
+        { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Ouvrir Modération',
+          text: 'Open Moderation',
           style: 'destructive',
           onPress: () => router.push({ pathname: '/admin/edit-report', params: { id: report.id } }),
         },
@@ -237,7 +269,7 @@ export default function AdminConsoleScreen() {
             <Text style={[styles.govBadgeText, { color: colors.accent }]}>
               {isSuperAdmin || assignedRegion === 'ALL'
                 ? 'SUPER-ADMIN'
-                : 'ADMIN : ARIJ'}
+                : `ADMIN: ${(userProfile?.displayName || 'Bledi+').split(' ')[0].toUpperCase()}`}
             </Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -248,7 +280,7 @@ export default function AdminConsoleScreen() {
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Ionicons name="notifications-outline" size={13} color={colors.text} />
-                <Text style={[styles.navActionText, { color: colors.text }]}>Alertes</Text>
+                <Text style={[styles.navActionText, { color: colors.text }]}>Alerts</Text>
                 {unreadNotifCount > 0 && (
                   <View style={[styles.miniBadge, { backgroundColor: colors.danger }]}>
                     <Text style={styles.miniBadgeText}>
@@ -265,7 +297,7 @@ export default function AdminConsoleScreen() {
               style={[styles.navActionBtn, { backgroundColor: colors.accentSoft }]}
             >
               <Feather name="users" size={12} color={colors.accent} />
-              <Text style={[styles.navActionText, { color: colors.accent, fontWeight: '700' }]}>Personnel</Text>
+              <Text style={[styles.navActionText, { color: colors.accent, fontWeight: '700' }]}>Staff</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -274,7 +306,7 @@ export default function AdminConsoleScreen() {
               style={[styles.navActionBtn, { backgroundColor: colors.surfaceSubtle }]}
             >
               <Feather name="eye" size={12} color={colors.primary} />
-              <Text style={[styles.navActionText, { color: colors.primary }]}>Fil Citoyen</Text>
+              <Text style={[styles.navActionText, { color: colors.primary }]}>Citizen Feed</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -283,15 +315,15 @@ export default function AdminConsoleScreen() {
               style={[styles.navActionBtn, { backgroundColor: colors.dangerSoft }]}
             >
               <Feather name="log-out" size={12} color={colors.danger} />
-              <Text style={[styles.navActionText, { color: colors.danger }]}>Sortir</Text>
+              <Text style={[styles.navActionText, { color: colors.danger }]}>Sign Out</Text>
             </TouchableOpacity>
           </View>
         </View>
 
         <Text style={[styles.workspaceTitle, { color: colors.text }]}>
           {selectedRegionFilter === SUPER_ADMIN_REGION
-            ? 'Toutes les Délégations Municipales'
-            : `Délégation de ${selectedRegionFilter}`}
+            ? 'All Municipal Districts'
+            : `District of ${selectedRegionFilter}`}
         </Text>
         {currentArabicName ? (
           <Text style={[styles.workspaceSubtitle, { color: colors.textMuted }]}>
@@ -299,7 +331,7 @@ export default function AdminConsoleScreen() {
           </Text>
         ) : (
           <Text style={[styles.workspaceSubtitle, { color: colors.textMuted }]}>
-            Isolation Multi-Tenant par Mo3tamdiya
+            Reports are separated by district
           </Text>
         )}
 
@@ -307,7 +339,7 @@ export default function AdminConsoleScreen() {
         {(isSuperAdmin || isDemoMode) && (
           <View style={styles.regionSelectorSection}>
             <Text style={[styles.selectorLabel, { color: colors.textMuted }]}>
-              {isDemoMode ? 'Démonstration Multi-Tenant (Changer de Délégation) :' : 'Filtrer par Délégation :'}
+              {isDemoMode ? 'Demo mode (change district):' : 'Filter by district:'}
             </Text>
             <ScrollView
               horizontal
@@ -333,7 +365,7 @@ export default function AdminConsoleScreen() {
                     selectedRegionFilter === SUPER_ADMIN_REGION && { color: colors.primaryTextOn, fontWeight: '700' },
                   ]}
                 >
-                  Toutes (ALL)
+                  All
                 </Text>
               </TouchableOpacity>
 
@@ -375,15 +407,15 @@ export default function AdminConsoleScreen() {
         <View style={styles.center}>
           <ActivityIndicator size="large" color={colors.primary} />
           <Text style={[styles.loadingText, { color: colors.textMuted }]}>
-            Chargement des réclamations de {selectedRegionFilter}...
+            Loading reports...
           </Text>
         </View>
       ) : reports.length === 0 ? (
         <View style={styles.center}>
           <Ionicons name="checkmark-done-circle-outline" size={56} color={colors.emerald} />
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>Aucun incident en cours</Text>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>No Reports</Text>
           <Text style={[styles.emptySubtitle, { color: colors.textMuted }]}>
-            Toutes les réclamations pour la délégation de {selectedRegionFilter} ont été traitées.
+            {selectedRegionFilter === SUPER_ADMIN_REGION ? 'There are no reports yet.' : `There are no reports in ${selectedRegionFilter}.`}
           </Text>
         </View>
       ) : (
@@ -427,7 +459,7 @@ export default function AdminConsoleScreen() {
                 </View>
 
                 <Text style={[styles.assigneeText, { color: colors.textMuted }]}>
-                  Affectation : {item.assignedToName || 'Non affecté'}
+                  Assigned to: {item.assignedToName || 'Nobody yet'}
                 </Text>
               </TouchableOpacity>
 
@@ -438,7 +470,7 @@ export default function AdminConsoleScreen() {
                   onPress={() => router.push({ pathname: '/admin/edit-report', params: { id: item.id } })}
                 >
                   <Feather name="edit-3" size={13} color={colors.primary} />
-                  <Text style={[styles.actionText, { color: colors.primary }]}>Éditer</Text>
+                  <Text style={[styles.actionText, { color: colors.primary }]}>Edit</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -447,16 +479,16 @@ export default function AdminConsoleScreen() {
                   onPress={() => handleCyclePriority(item)}
                 >
                   <Feather name="sliders" size={13} color={colors.primary} />
-                  <Text style={[styles.actionText, { color: colors.primary }]}>Priorité</Text>
+                  <Text style={[styles.actionText, { color: colors.primary }]}>Priority</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   activeOpacity={0.8}
                   style={[styles.actionBtn, { backgroundColor: colors.surfaceSubtle }]}
-                  onPress={() => handleAssignFieldCrew(item)}
+                  onPress={() => handleOpenAssign(item)}
                 >
                   <Feather name="user-check" size={13} color={colors.accent} />
-                  <Text style={[styles.actionText, { color: colors.accent }]}>Équipe</Text>
+                  <Text style={[styles.actionText, { color: colors.accent }]}>Assign</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -465,13 +497,82 @@ export default function AdminConsoleScreen() {
                   onPress={() => handleDelete(item)}
                 >
                   <Feather name="trash-2" size={13} color={colors.danger} />
-                  <Text style={[styles.actionText, { color: colors.danger }]}>Modérer</Text>
+                  <Text style={[styles.actionText, { color: colors.danger }]}>Delete</Text>
                 </TouchableOpacity>
               </View>
             </View>
           )}
         />
       )}
+
+      {/* EMPLOYEE PICKER */}
+      <Modal
+        visible={assignTarget !== null}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setAssignTarget(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Assign an Employee</Text>
+              <TouchableOpacity
+                accessibilityLabel="Close"
+                onPress={() => setAssignTarget(null)}
+                hitSlop={10}
+              >
+                <Feather name="x" size={20} color={colors.text} />
+              </TouchableOpacity>
+            </View>
+            <Text style={[styles.modalSubtitle, { color: colors.textMuted }]} numberOfLines={2}>
+              {assignTarget?.title}
+            </Text>
+
+            {assignableStaff.length === 0 ? (
+              <View style={styles.assignEmpty}>
+                <Text style={{ color: colors.textMuted, textAlign: 'center' }}>
+                  No active employee in {assignTarget?.region || 'this district'}.
+                </Text>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    setAssignTarget(null);
+                    router.push('/admin/manage-staff');
+                  }}
+                  style={[styles.assignManageBtn, { backgroundColor: colors.primary }]}
+                >
+                  <Text style={{ color: colors.primaryTextOn, fontWeight: '700' }}>Manage Staff</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <ScrollView style={{ maxHeight: 360 }}>
+                {assignableStaff.map((employee) => (
+                  <TouchableOpacity
+                    key={employee.uid}
+                    activeOpacity={0.7}
+                    disabled={assigningUid !== null}
+                    onPress={() => handleAssignEmployee(employee)}
+                    style={[styles.employeeRow, { borderBottomColor: colors.border }]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.employeeName, { color: colors.text }]}>
+                        {employee.displayName}
+                      </Text>
+                      <Text style={{ color: colors.textMuted, fontSize: 12 }}>{employee.email}</Text>
+                    </View>
+                    {assigningUid === employee.uid ? (
+                      <ActivityIndicator size="small" color={colors.primary} />
+                    ) : assignTarget?.assignedTo === employee.uid ? (
+                      <Feather name="check" size={18} color={colors.primary} />
+                    ) : null}
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
+
       <NotificationsModal
         visible={showNotifModal}
         onClose={() => setShowNotifModal(false)}
@@ -482,6 +583,52 @@ export default function AdminConsoleScreen() {
 }
 
 const styles = StyleSheet.create({
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  modalContent: {
+    padding: Spacing.lg,
+    paddingBottom: 36,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  modalSubtitle: {
+    fontSize: 13,
+    marginTop: 4,
+    marginBottom: Spacing.md,
+  },
+  employeeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 56,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  employeeName: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  assignEmpty: {
+    alignItems: 'center',
+    paddingVertical: Spacing.lg,
+    gap: 16,
+  },
+  assignManageBtn: {
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: Radius.pill,
+  },
   container: {
     flex: 1,
   },
@@ -513,6 +660,8 @@ const styles = StyleSheet.create({
   },
   workspaceTopRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 6,

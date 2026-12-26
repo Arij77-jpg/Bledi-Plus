@@ -66,7 +66,7 @@ export default function ProfileScreen() {
   const handleLaunchCamera = async () => {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('Permission requise', "L'accès à l'appareil photo est nécessaire.");
+      Alert.alert('Permission Required', 'Camera access is needed to take a photo.');
       return;
     }
 
@@ -85,7 +85,7 @@ export default function ProfileScreen() {
   const handleLaunchGallery = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('Permission requise', "L'accès à la galerie photos est nécessaire.");
+      Alert.alert('Permission Required', 'Photo library access is needed to choose a photo.');
       return;
     }
 
@@ -107,9 +107,9 @@ export default function ProfileScreen() {
     try {
       await updateOwnAvatar(uri);
       triggerSuccessHaptic();
-      Alert.alert('Photo mise à jour', 'Votre photo de profil a été enregistrée avec succès.');
+      Alert.alert('Photo Updated', 'Your profile photo has been saved.');
     } catch (err) {
-      Alert.alert('Erreur', getSafeErrorMessage(err));
+      Alert.alert('Error', getSafeErrorMessage(err));
     } finally {
       setUploadingAvatar(false);
     }
@@ -121,9 +121,9 @@ export default function ProfileScreen() {
     try {
       await removeOwnAvatar();
       triggerSuccessHaptic();
-      Alert.alert('Photo supprimée', 'Votre photo de profil a été réinitialisée.');
+      Alert.alert('Photo Removed', 'Your profile photo has been removed.');
     } catch (err) {
-      Alert.alert('Erreur', getSafeErrorMessage(err));
+      Alert.alert('Error', getSafeErrorMessage(err));
     } finally {
       setUploadingAvatar(false);
     }
@@ -135,31 +135,31 @@ export default function ProfileScreen() {
 
     const buttons: AlertButton[] = [
       {
-        text: 'Prendre une photo (Caméra)',
+        text: 'Take a Photo',
         onPress: handleLaunchCamera,
       },
       {
-        text: 'Choisir depuis la galerie',
+        text: 'Choose from Library',
         onPress: handleLaunchGallery,
       },
     ];
 
     if (hasExistingPhoto) {
       buttons.push({
-        text: 'Supprimer la photo',
+        text: 'Remove Photo',
         style: 'destructive',
         onPress: handleRemovePhoto,
       });
     }
 
     buttons.push({
-      text: 'Annuler',
+      text: 'Cancel',
       style: 'cancel',
     });
 
     Alert.alert(
-      'Photo de Profil (تصويرة البروفيل)',
-      'Personnalisez votre compte en ajoutant ou modifiant votre photo.',
+      'Profile Photo (تصويرة البروفيل)',
+      'Add a profile photo or change the current one.',
       buttons
     );
   };
@@ -169,25 +169,25 @@ export default function ProfileScreen() {
     { label: string; bg: string; text: string; icon: 'user' | 'truck' | 'shield' }
   > = {
     civil: {
-      label: 'Citoyen Bledi+',
+      label: 'Bledi+ Citizen',
       bg: colors.surfaceSubtle,
       text: colors.textSecondary,
       icon: 'user' as const,
     },
     citizen: {
-      label: 'Citoyen Bledi+',
+      label: 'Bledi+ Citizen',
       bg: colors.surfaceSubtle,
       text: colors.textSecondary,
       icon: 'user' as const,
     },
     employee: {
-      label: 'Agent Municipal',
+      label: 'Municipal Employee',
       bg: colors.accentSoft,
       text: colors.accent,
       icon: 'truck' as const,
     },
     admin: {
-      label: 'Administrateur',
+      label: 'Administrator',
       bg: colors.emeraldSoft,
       text: colors.emerald,
       icon: 'shield' as const,
@@ -220,9 +220,9 @@ export default function ProfileScreen() {
     try {
       const latestRole = await refreshClaims();
       triggerSuccessHaptic();
-      Alert.alert('Token Refreshed', `Verified token role claim: "${latestRole}".`);
+      Alert.alert('Role Refreshed', `Verified role: "${latestRole}".`);
     } catch (err) {
-      Alert.alert('Token Refresh Error', getSafeErrorMessage(err));
+      Alert.alert('Role Refresh Error', getSafeErrorMessage(err));
     }
   };
 
@@ -258,7 +258,7 @@ export default function ProfileScreen() {
             onPress={handleAvatarPress}
             disabled={uploadingAvatar}
             accessibilityRole="button"
-            accessibilityLabel="Modifier la photo de profil"
+            accessibilityLabel="Change profile photo"
             style={[styles.avatarTouchTarget, { borderColor: colors.border }]}
           >
             {userProfile?.photoURL || user?.photoURL ? (
@@ -526,10 +526,10 @@ export default function ProfileScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.settingTitle, { color: colors.text }, rtlText]}>
-              {claimsVerified ? 'JWT Custom Claims Active' : 'Encrypted Keychain Session'}
+              {claimsVerified ? 'Role Verified by Server' : 'Local Demo Session'}
             </Text>
             <Text style={[styles.settingSubtitle, { color: colors.textMuted }, rtlText]}>
-              Tap to force-refresh verified Firebase ID token claims
+              Tap to reload your role from the database
             </Text>
           </View>
           <Feather name="refresh-cw" size={16} color={colors.textSubtle} />

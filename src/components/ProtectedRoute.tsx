@@ -2,7 +2,7 @@
  * Role-Based Expo Router Route Guard (`src/components/ProtectedRoute.tsx`)
  *
  * Wraps protected layouts (`/admin/*`, `/employee/*`, `/(tabs)/*`, `/report/*`):
- * - Waits cleanly until Firebase Auth + Custom Claims finish hydrating
+ * - Waits until Firebase Auth and the user's Firestore role are loaded
  * - Redirects unauthenticated traffic to `/(auth)/login`
  * - Redirects unauthorized roles (e.g., Citizen accessing `/admin/*` or `/employee/*`)
  *   to `/(tabs)` without rendering protected JSX or leaking sensitive UI state
@@ -63,7 +63,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
           Verifying Security Credentials
         </Text>
         <Text style={[styles.guardSub, { color: colors.textMuted }]}>
-          Checking Firebase Custom Claims...
+          Checking your account role...
         </Text>
       </View>
     );

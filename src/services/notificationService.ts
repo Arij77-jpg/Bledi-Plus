@@ -58,8 +58,7 @@ Notifications.setNotificationHandler({
  * and saves the Expo Push Token to the authenticated user's profile in Firestore.
  */
 export async function registerForPushNotificationsAsync(
-  userId?: string | null,
-  assignedRegion?: string | null
+  userId?: string | null
 ): Promise<string | null> {
   if (Platform.OS === 'web') {
     return null;
@@ -68,7 +67,7 @@ export async function registerForPushNotificationsAsync(
   // Setup Android notification channel
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('civic_regional_alerts', {
-      name: 'Alertes Régionales Bledi+',
+      name: 'Bledi+ District Alerts',
       importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#2563EB',
@@ -102,15 +101,8 @@ export async function registerForPushNotificationsAsync(
     if (userId && isFirebaseConfigured) {
       try {
         const userRef = doc(db, USERS_COLLECTION, userId);
-        const patch: Record<string, any> = {
-          pushToken: token,
-          expoPushToken: token,
-          updatedAt: serverTimestamp(),
-        };
-        if (assignedRegion) {
-          patch.assignedRegion = assignedRegion;
-        }
-        await updateDoc(userRef, patch);
+        // firestore.rules only lets users change their own pushToken, never their region
+        await updateDoc(userRef, { pushToken: token, updatedAt: serverTimestamp() });
       } catch (err: any) {
         console.warn('[NotificationService] Could not persist push token to user profile:', err.message);
       }
@@ -133,7 +125,7 @@ export async function scheduleLocalIncidentAlert(report: CivicReport): Promise<v
   try {
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: `🚨 Bledi+ Alerte : ${report.region || 'Municipalité'}`,
+        title: `🚨 Bledi+ Alert: ${report.region || 'Municipality'}`,
         body: `${report.title} (${report.category.toUpperCase()}) - ${report.location.address}`,
         data: {
           reportId: report.id,
@@ -189,16 +181,16 @@ async function sendExpoPushNotification(
  * 2. Queries active Admins: where("role", "==", "admin") and where("isActive", "==", true).
  * 3. Queries active Regional Employees: where("role", "==", "employee"), where("assignedRegion", "==", report.region), and where("isActive", "==", true).
  * 4. Deduplicates tokens and delivers Push Notifications via Expo Push API:
- *    - Title: "🚨 Nouveau Signalement - [report.region]"
- *    - Body: "[report.category] : [report.title]. Appuyez pour consulter."
+ *    - Title: "🚨 New Report - [report.region]"
+ *    - Body: "[report.category]: [report.title]. Tap to view."
  *    - Data payload: { type: "NEW_REPORT", reportId: reportId, region: report.region }
  * 5. Persists notification record to `/users/{userId}/notifications` for each Admin and Employee.
  */
 export async function dispatchRegionalNewReportNotification(report: CivicReport): Promise<void> {
-  const notifRegion = report.region || 'Municipalité';
-  const notifTitle = `🚨 Nouveau Signalement - ${notifRegion}`;
-  const categoryLabel = (report.category || 'SIGNALEMENT').toUpperCase();
-  const notifBody = `${categoryLabel} : ${report.title}. Appuyez pour consulter.`;
+  const notifRegion = report.region || 'Municipality';
+  const notifTitle = `🚨 New Report - ${notifRegion}`;
+  const categoryLabel = (report.category || 'REPORT').toUpperCase();
+  const notifBody = `${categoryLabel}: ${report.title}. Tap to view.`;
   const notifData = {
     type: 'NEW_REPORT',
     reportId: report.id,

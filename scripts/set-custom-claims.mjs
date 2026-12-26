@@ -135,6 +135,7 @@ export async function assignRoleClaim({
       role,
       assignedRegion,
       isSuperAdmin: superAdminFlag,
+      isActive: true,
       points: 0,
       badge: 'Novice Watcher',
       reportsCount: 0,
